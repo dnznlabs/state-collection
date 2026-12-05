@@ -24,6 +24,8 @@ The order the doors close in is a fact about the contracts, whenever it happens:
 3. **`lockPayee()`**, after the payee is final.
 4. **`App.lock()`** — optional, and not recommended without a reason to claim the document is
    immutable. A separate contract with a separate owner; leaving it unlocked freezes nothing else.
+   If sent, it waits for the re-upload below: a locked `App` refuses `setChunks`, so it goes after
+   `State`'s renounce and the rebuilt page, and before `App`'s renounce.
 
 **Renouncing** (`renounceOwnership()`, Solady `Ownable`) comes after the locks and freezes whatever is
 still open: `State` first, then rebuild the dapp with `RENOUNCED=<that tx hash>` and re-upload it so

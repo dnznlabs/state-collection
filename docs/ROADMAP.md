@@ -10,7 +10,7 @@ so. A criterion that changes is amended here, in the same change as whatever mov
 
 | Milestone | Goal | Status |
 |:--|:--|:--|
-| [Sepolia](#sepolia) | The audited tree deployed and run end to end on Sepolia from this repository, and a person accepts the product from a browser wallet | not started |
+| [Sepolia](#sepolia) | The audited tree deployed and run end to end on Sepolia from this repository, and a person accepts the product from a browser wallet | criteria 1–9 met; sign-off pending |
 | [Mainnet](#mainnet) | The runbook Sepolia proved, executed on mainnet behind a written go/no-go. Ends live, correct and **still owned** | not started |
 | [Locks and renounce](#locks-and-renounce) | Every one-way door closed in order and ownership renounced, after mainnet has been watched under real use | not started |
 
@@ -45,10 +45,10 @@ changed, so this is a fresh deployment, not a continuation.
    overflow, and a holder can burn a ward from its page and see the collection say so, measured in a
    browser against the Sepolia deployment.
 7. **The terminal sequence rehearsed on a separate, throwaway deployment**, never the one above:
-   `setContractURI` → `lockRenderer()` → `lockPayee()` → `App.lock()` → `renounceOwnership()` on
-   `State` → `renounceOwnership()` on `App`, each verified by a read before the next. What it teaches
-   is written into [Locks and renounce](#locks-and-renounce), not into `RUNBOOK.md`, which stays
-   lock-free.
+   `setContractURI` → `lockRenderer()` → `lockPayee()` → `renounceOwnership()` on `State` → the dapp
+   rebuilt with `RENOUNCED` and re-uploaded → `App.lock()` → `renounceOwnership()` on `App`, each
+   verified by a read before the next. What it teaches is written into
+   [Locks and renounce](#locks-and-renounce), not into `RUNBOOK.md`, which stays lock-free.
 8. **Every deviation from the runbook found on the run is folded back into `RUNBOOK.md`.**
 9. **External rendering recorded:** whether a third-party indexer shows the collection and ward #1's
    image, with its response. A viewer that ignores a `data:` image is a finding, not a blocker.
@@ -110,7 +110,27 @@ mistake made here. The order is `docs/design.md` § One-way doors; every send is
 
 `App.lock()` is out of scope unless there is by then a reason to claim the document is immutable: the
 dapp is the component most likely to need a fix, and leaving it unlocked freezes nothing else. If it
-is sent, it goes before `App`'s renounce.
+is sent, it goes after the `RENOUNCED` re-upload and before `App`'s renounce: a locked `App` refuses
+`setChunks`, so locking it first leaves the renounce link out of the page for good.
+
+**Rehearsed on Sepolia, 2026-12-05** (throwaway `State` `0x456dEEAE443EdFEb52A17bAC69D0C2cA3eA0B2B3`,
+`App` `0x2Cc694764D0ee72Dbd76d4c714dE93903A514B44`), the whole sequence above, `App.lock()` included,
+each step read back before the next. What it showed:
+
+- **`App.lock()`'s place is forced, not preferred.** Sepolia's criterion 7 and `docs/design.md` first
+  put it before `State`'s renounce, which would have frozen the page without the link to that
+  renounce.
+- **A refusal changes meaning after a renounce.** While owned, a locked setter reverts `Locked()`
+  (`0x0f2e5b6c`); once renounced, the same call reverts `Unauthorized()` (`0x82b42900`) because the
+  owner check runs first. So the go/no-go verifies each door by reading its state (`rendererLocked`,
+  `payeeLocked`, `locked`, `owner()`), never by which error a probe returns.
+- **`lockRenderer()` refuses before `setContractURI`** (`NoContractURI()`, `0x854ea04c`), as
+  `docs/design.md` says. The order cannot be got wrong silently.
+- **The rebuild is the slow step.** It needs `make record`, a non-dev build with
+  `RENOUNCED=<State's renounce tx>`, the chunk upload, and the chain-document equality, in one sitting
+  between two renounces. The page cannot be built before `State`'s renounce lands, because its hash is
+  an input, so on mainnet the chunk writes, the signers' `make upload-calldata` comparison and the
+  `setChunks` proposal are a second signing round after it. Plan both rounds as one session.
 
 ## Going public
 
