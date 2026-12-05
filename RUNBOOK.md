@@ -954,6 +954,10 @@ complete. **The committed table stays blank:** a run fills a copy, committed bes
 record as `deployments/$CHAIN_ID.md`, so a rehearsal's values are never the first thing a mainnet
 operator reads here.
 
+**Mainnet's addresses equal Sepolia's on purpose** (#19, ruled 2026-12-05): the same key deploys in
+the same order, so one address names the collection on both chains. It is not a bug, and it is why
+every hash below is read with its chain id.
+
 | | Step | What | Value |
 |--:|:--|:--|:--|
 | | 1a | node / zlib / forge | |
