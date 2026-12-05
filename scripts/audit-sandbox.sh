@@ -136,6 +136,10 @@ if [ "$PROBE" = 1 ]; then
     [ -s "$1" ] && ok "the tree ($1)" || fail "cannot read $1 in the tree"
     command -v claude >/dev/null && ok "claude $(claude --version 2>&1 | head -1)" || fail "claude is not on PATH"
     command -v codex  >/dev/null && ok "codex $(codex --version 2>&1 | head -1)"   || fail "codex is not on PATH"
+    # The skill compiles and runs tests when it can; a leg without forge reviews by reading alone and
+    # says so in its report. This PATH is the host PATH, filtered, so forge comes from devbox.
+    command -v forge  >/dev/null && ok "forge $(forge --version 2>&1 | head -1)" \
+      || fail "forge is not on PATH — run the audit through devbox: devbox run -- make audit"
     claude auth status >/dev/null 2>&1 && ok "claude is logged in" || fail "claude is not logged in"
     codex login status >/dev/null 2>&1 && ok "codex is logged in"  || fail "codex is not logged in"
     for h in api.anthropic.com api.openai.com; do
