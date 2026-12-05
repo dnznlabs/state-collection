@@ -74,14 +74,17 @@ never sits on a host an autonomous agent runs on, and no agent signs with it una
 6. **The gateway serves mainnet:** `deploy/gw44.json` gains chain `1` with this `App` and makes it the
    default, `deploy/chains.json` gains a mainnet endpoint, and `https://thestate.dnzn.dev/` serves the
    mainnet document while Sepolia's moves to `https://thestate.dnzn.dev/11155111/`. Both load. This
-   step comes after criterion 4, so the site never points at an unverified document.
+   step comes after criterion 4, so the site never points at an unverified document, and before
+   criterion 8: a bad document found here is fixed by a re-upload, which the deployer key can still
+   send and the vault only by proposal.
 7. **Nothing is locked and nothing renounced:** `rendererLocked()`, `payeeLocked()` and `App.locked()`
    all read `false`.
 8. **Ownership moves to the ops multisig in the launch session, and is proved** (RUNBOOK step 7).
-   The deployer key owns the contracts only for steps 4 and 5. Once step 6 has passed, the vault
+   The deployer key owns the contracts only for steps 4 and 5. Once step 6 and criterion 6 have
+   passed, the vault
    `0x00c0e88778E3e3d17AcaaBC7550deC7Ab61F3790` is read as a contract with the expected signer set,
-   then `transferOwnership` on both contracts, and `owner()` reads that vault on both. Sepolia's
-   contracts move in the same way. After it, every `setRenderer`,
+   then `transferOwnership` on both contracts, and `owner()` reads that vault on both. Sepolia's two
+   contracts, deployed before this step existed, move in the same session as mainnet's. After it, every `setRenderer`,
    `setContractURI` and `setPayee` is a multisig proposal: custody is bought with response time, on
    purpose.
 
