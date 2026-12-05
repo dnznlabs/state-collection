@@ -11,8 +11,8 @@ of #21. The Product Owner signs below.
 | `cast base-fee` | 0.326 gwei | ≤ 10 gwei: go (RUNBOOK § 1) | go |
 | `make chunk-check` on mainnet | 24,000 bytes: 5,287,279 gas, 8% of the 59,941,408 block limit, under the 16,777,216 transaction cap | equal to § 1's mainnet row, 5,287,279 | equal |
 | Audit gate (`make audit-check`) | `11 scoped file(s) at HEAD match the review of 9238a8458917` | passes at the commit deployed | ok |
-| Deployer `0x9dD7fD36bdE18339eF619fAa30Bd372B1D5fdf1A` | nonce 0 · 0.07037315 ETH (funded at block 26,566,867) | nonce 0 | ok |
-| Deployer balance against the go window | 0.07037315 ETH covers the launch at up to `0.07037315e18 / 16896747 / 1e9` ≈ 4.2 gwei | balance ≥ step 1d's launch total gas × 10 gwei, re-checked on the day with that day's total | **not met** |
+| Deployer `0x9dD7fD36bdE18339eF619fAa30Bd372B1D5fdf1A` | nonce 0 · funded at blocks 26,566,867 and 26,566,926 | nonce 0 | ok |
+| Deployer balance against the go window | 0.17664812 ETH (topped up at block 26,566,926) covers the launch at up to `0.17664812e18 / 16896747 / 1e9` ≈ 10.45 gwei | balance ≥ step 1d's launch total gas × 10 gwei, re-checked on the day with that day's total | ok |
 | Ops vault `0x00c0e88778E3e3d17AcaaBC7550deC7Ab61F3790` | codehash `0xba9b297e80ca08951c199101e23f1b9f03cdb60dfb26980dab8a93c6a624ee73` · `ownerCount` 4 · `threshold` 2 | RUNBOOK step 7's pin | ok |
 | Vault owners (`getOwners`) | `0x5A158aF8DC28FE756dB81Ef669e4Db2536bBC50d`, `0x2BEC51ee68882054Ed8F343f97B90278e8D6A0E8`, `0x357836fFcB45307FA7ff2A574F505753c961902B`, `0xcB83dC24453f008e986e27f331935DF6120EB6C6` | the set step 7 compares against | recorded |
 
