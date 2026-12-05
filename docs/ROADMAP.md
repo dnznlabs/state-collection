@@ -14,6 +14,9 @@ so. A criterion that changes is amended here, in the same change as whatever mov
 | [Mainnet](#mainnet) | The runbook Sepolia proved, executed on mainnet behind a written go/no-go. Ends live, correct and **still owned** | not started |
 | [Locks and renounce](#locks-and-renounce) | Every one-way door closed in order and ownership renounced, after mainnet has been watched under real use | not started |
 
+**Going public is not a milestone** and is not tied to one; whenever it happens, it follows
+[§ Going public](#going-public).
+
 **Entry, before any of them: the final audit.** `make audit` on this repository, its record filed
 under `audits/`, `SECURITY.md` written from it, and the reviewed commit tagged. From then on every
 deploy passes RUNBOOK step 1b's audit gate, which refuses to run without that record: `make
@@ -108,3 +111,26 @@ mistake made here. The order is `docs/design.md` § One-way doors; every send is
 `App.lock()` is out of scope unless there is by then a reason to claim the document is immutable: the
 dapp is the component most likely to need a fix, and leaving it unlocked freezes nothing else. If it
 is sent, it goes before `App`'s renounce.
+
+## Going public
+
+Making this repository public is one-way: once public, it can be copied, cached and indexed, and
+taking it private again does not unpublish anything. So it waits for a written go/no-go, and runs in
+this order:
+
+1. **Nothing private in the tree, measured two ways.** The secret scan with the private term
+   profile (`BETTERLEAKS_CONFIG` set, `pre-commit run betterleaks-tree --hook-stage manual
+   --all-files`), **and** a `git grep` for the names of every private repository. The term profile
+   holds no repository names, so the scan alone does not cover them. Run each against a tree known
+   to contain a hit first, so a clean result means something.
+2. **The go/no-go, written**, citing both results and the commit they were taken at.
+3. **Flip the visibility:**
+   `gh repo edit dnznlabs/state-collection --visibility public --accept-visibility-change-consequences`.
+4. **Switch on private vulnerability reporting, the channel `SECURITY.md` names.** GitHub offers it
+   only on a public repository, so this is the first thing after the flip:
+   `gh api -X PUT repos/dnznlabs/state-collection/private-vulnerability-reporting`.
+5. **Read everything back:**
+   - `gh api repos/dnznlabs/state-collection/private-vulnerability-reporting -q .enabled` prints
+     `true`.
+   - The Security tab shows **Report a vulnerability** to a signed-in account that is not a member.
+   - `gh api repos/dnznlabs/state-collection/rulesets` still lists `main` as `active`.
