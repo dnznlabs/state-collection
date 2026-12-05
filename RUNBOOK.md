@@ -5,7 +5,7 @@ run finds, and the amended document is what runs against mainnet. There is no pe
 these steps on purpose: two copies drift, and the Sepolia run exists to improve the document mainnet
 then executes.
 
-It ends with the collection **live, correct and still owned**. Read § Not in this runbook before
+It ends with the collection **live, correct and owned by the Ops vault**. Read § Not in this runbook before
 looking for the step that closes a door.
 
 Authority for anything this document leaves ambiguous: [`docs/design.md`](docs/design.md) for the
@@ -14,9 +14,9 @@ as a check.
 
 ## Not in this runbook
 
-No door closes on launch day and ownership is not renounced on launch day. All four one-way doors,
-the renounce of both contracts, and `App`'s own freeze are a later step, taken after mainnet has been
-watched under real use, with its own document. The order they must close in is
+No door closes on launch day and ownership is not renounced on launch day. `State`'s doors and its
+renounce are a later step, taken after mainnet has been watched under real use, with its own document;
+`App` stays with the Ops vault and is never locked. The order they must close in is
 [`docs/design.md` § One-way doors](docs/design.md#one-way-doors).
 
 So: the words `lockRenderer`, `lockPayee` and `renounceOwnership` appear in this file **only in this
@@ -48,9 +48,10 @@ export CHAIN_ID=11155111             # 11155111 Sepolia · 1 mainnet · 31337 an
 # the key that signs. $SIGNER names the wallet and nothing else: forge script and cast send spell
 # an address selector differently, and one variable reaches both. Left unquoted at every use,
 # because it can be more than one word.
-export DEPLOYER=<signing address>    # becomes owner() of both contracts
+export DEPLOYER=<signing address>    # owner() of both until step 7; the DNZN Deployer key, as on Sepolia (#19)
 export SIGNER="--account <name>"     # a keystore on the operator's own machine; asks at each send
-#     To ask once, SIGNER="--account <name> --password-file <a mode-600 file>", deleted afterwards.
+#     Sepolia and anvil only, to ask once: SIGNER="--account <name> --password-file <a mode-600 file>",
+#     deleted afterwards. Not on mainnet: no key's password sits on disk during that run.
 #     Never `export ETH_PASSWORD`: foundry reads it as a password *file* path, so the password is
 #     printed in a "does not exist" error, and every later `cast call` then demands a --keystore.
 #   A Ledger instead:         SIGNER="--ledger"   — UNVERIFIED: no rehearsal has had a device attached.
@@ -729,11 +730,43 @@ address on every chain, and the bare form then serves the other chain's copy wit
 failed on every public-chain run because that host could not reach a Sepolia endpoint, and nothing
 this project ships depends on it. The target stays, for the local gateway `make gateway` runs.
 
-### Step 7 — stop
+### Step 7 — ownership to the Ops vault, in the same session
 
-The collection is live, the metadata is correct, the document is on chain and the contracts are
-verified. **Both contracts are still owned and nothing is locked.** That is the end state of a launch,
-and § Not in this runbook is where the rest went.
+The deployer key owns both contracts only for the steps that need an owner: steps 4 and 5. Once step 6
+has read everything back and the gateway serves this chain's document (`docs/ROADMAP.md` § Mainnet,
+criterion 6, a fix there being a re-upload this key can still send), ownership moves to the Ops vault before the session closes, and from then on
+every owner-only write is a vault proposal (§ Updating the page once the vault owns `App`). The vault
+is the same address on every chain, so this step is the same on Sepolia.
+
+```sh
+export VAULT=0x00c0e88778E3e3d17AcaaBC7550deC7Ab61F3790
+cast keccak "$(cast code "$VAULT" --rpc-url "$RPC")"  # must be 0xba9b297e80ca08951c199101e23f1b9f03cdb60dfb26980dab8a93c6a624ee73
+cast call "$VAULT" "ownerCount()(uint256)" --rpc-url "$RPC"   # must be 4
+cast call "$VAULT" "threshold()(uint256)"  --rpc-url "$RPC"   # must be 2
+cast call "$VAULT" "getOwners()(address[])" --rpc-url "$RPC"  # must be the four owners the go/no-go recorded
+```
+
+**Any mismatch stops here.** The codehash pins the 45-byte proxy and the implementation it delegates
+to, the same on mainnet and Sepolia; a length check would pass any minimal proxy. An address with no code, or a vault with other owners, would take
+ownership with nobody able to act for it. `owners()` is not a function on this vault: it returns `0x`,
+which reads as a failure rather than a missing function. Use `getOwners()`.
+
+```sh
+cast send "$STATE" "transferOwnership(address)" "$VAULT" --rpc-url "$RPC" $SIGNER
+cast send "$APP"   "transferOwnership(address)" "$VAULT" --rpc-url "$RPC" $SIGNER
+cast call "$STATE" "owner()(address)" --rpc-url "$RPC"   # must equal $VAULT
+cast call "$APP"   "owner()(address)" --rpc-url "$RPC"   # must equal $VAULT
+```
+
+Record both hashes in § Record, each with its chain id: on chains where the same key deployed in the
+same order (#19) the two sends are byte-identical, and only the chain tells them apart. If a read still shows `$DEPLOYER`, re-read before sending again: a
+load-balanced RPC can answer from a node behind the receipt.
+
+### Step 8 — stop
+
+The collection is live, the metadata is correct, the document is on chain, the contracts are verified
+and the Ops vault owns both. **Nothing is locked.** That is the end state of a launch, and § Not in
+this runbook is where the rest went.
 
 Fill in anything still blank in § Record before closing the session.
 
@@ -941,6 +974,9 @@ operator reads here.
 | 9 | 6 | `etherscan-check`'s last line, and its exit code | |
 | 10 | payee proof | `withdraw()` by a third party | tx: · swept: · payee delta: |
 | | 6 | `rendererLocked` / `payeeLocked` / `App.locked` / both `owner()` | all false · both $DEPLOYER |
+| | 7 | the vault: codehash · `ownerCount` · `threshold` · `getOwners` | |
+| 11 | 7 | `transferOwnership` on `State` | chain id: · tx: · `owner()` after: |
+| 12 | 7 | `transferOwnership` on `App` | chain id: · tx: · `owner()` after: |
 
 A row with a blank transaction hash is a step that did not run.
 
