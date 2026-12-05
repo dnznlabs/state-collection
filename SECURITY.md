@@ -13,8 +13,10 @@ a holder sign something other than what the page shows.
 ## How the contracts were reviewed
 
 **[`audits/2026-12-05/`](audits/2026-12-05/AUDIT.md)**, at the reviewed commit tagged
-`audit-2026-12-05`. Two independent adversarial reviews, one by Codex and one by Claude, each with
-the pinned `pashov/skills` `solidity-auditor` skill, reconciled into one document. The method is
+`audit-2026-12-05`. Two independent adversarial reviews were run, one by Codex and one by Claude, each
+with the pinned `pashov/skills` `solidity-auditor` skill, and reconciled into one document. **Only the
+Claude review was fully staffed**; the Codex review ran 3 of its 12 agents with no compiler and found
+nothing, which measures nothing (§ What the review did not cover). The method is
 [`audits/README.md`](audits/README.md). Both reviewers ran **blind**:
 
 - They read a tree holding only the scoped files, built from committed bytes.
