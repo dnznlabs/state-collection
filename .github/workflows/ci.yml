@@ -3,12 +3,15 @@ name: ci
 # Not on a change that touches only Markdown: nothing the suite tests can have moved, and a plan
 # or a status row should not cost a full run. A change that touches any other file, under docs/
 # included, runs as before.
+#
+# On a pull request that skip is a job condition, not a `paths-ignore`, because `ci` is a required
+# check: a workflow filtered out by path never reports, and a Markdown-only pull request would wait
+# on it for ever. A job skipped by its condition reports, and a skipped required check passes.
 on:
   push:
     branches: [main]
     paths-ignore: ["**.md"]
   pull_request:
-    paths-ignore: ["**.md"]
 
 # One run per change. Branches run through their pull request only. A newer
 # push to a pull request cancels the run it supersedes; runs on main are
@@ -22,7 +25,35 @@ permissions:
   actions: read
 
 jobs:
+  # Whether anything but Markdown changed. Anything it cannot establish counts as a code change, so
+  # a failed read runs the suite rather than skipping it.
+  changes:
+    runs-on: ubuntu-latest
+    permissions:
+      pull-requests: read
+    outputs:
+      code: ${{ steps.files.outputs.code }}
+    steps:
+      - name: files
+        id: files
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          code=true
+          if [ "${{ github.event_name }}" = pull_request ]; then
+            if files=$(gh api --paginate "repos/${{ github.repository }}/pulls/${{ github.event.pull_request.number }}/files" -q '.[].filename') \
+               && [ -n "$files" ]; then
+              echo "$(printf '%s\n' "$files" | wc -l) file(s) changed:"; printf '  %s\n' $files
+              printf '%s\n' "$files" | grep -qv '\.md$' || code=false
+            else
+              echo "could not list the changed files; running the suite"
+            fi
+          fi
+          echo "code=$code" | tee -a "$GITHUB_OUTPUT"
+
   ci:
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
     runs-on: ubuntu-latest
     steps:
       - name: checkout
@@ -155,6 +186,8 @@ jobs:
   # check of the job above passes only because the submodules were already there. This job is the
   # one that reads the tracked lock, and it is deliberately not a `needs:` of anything.
   clone-without-submodules:
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
     runs-on: ubuntu-latest
     steps:
       # No `submodules` input: lib/ arrives empty, as it does for anyone cloning the repository.
