@@ -49,15 +49,15 @@ export CHAIN_ID=11155111             # 11155111 Sepolia · 1 mainnet · 31337 an
 # an address selector differently, and one variable reaches both. Left unquoted at every use,
 # because it can be more than one word.
 export DEPLOYER=<signing address>    # becomes owner() of both contracts
-export SIGNER="--ledger"             # UNVERIFIED: no rehearsal has had a device attached
-#   Sepolia from a keystore:  SIGNER="--account <name>"   — it asks for the password at each send.
+export SIGNER="--account <name>"     # a keystore on the operator's own machine; asks at each send
 #     To ask once, SIGNER="--account <name> --password-file <a mode-600 file>", deleted afterwards.
 #     Never `export ETH_PASSWORD`: foundry reads it as a password *file* path, so the password is
 #     printed in a "does not exist" error, and every later `cast call` then demands a --keystore.
+#   A Ledger instead:         SIGNER="--ledger"   — UNVERIFIED: no rehearsal has had a device attached.
 #   anvil:                    SIGNER="--private-key <anvil account 0's private key>"
-#   Mainnet: the key never touches an automated machine — the run is prepared and checked there,
-#   and a human signs. Verifying the --ledger form against the device belongs to mainnet's
-#   go/no-go, not to anything this file has done.
+#   Mainnet: the key lives only on the operator's own machine, never on a host an autonomous agent
+#   runs on, and the operator enters its password for the run. The keystore form is what Sepolia
+#   proved; choosing --ledger instead makes verifying it against the device part of the go/no-go.
 
 # the fee destination — see below
 export PAYEE=0xB611Ff193DA8Fa9391C0A3DAa29C3c9a0F4D5199
