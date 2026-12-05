@@ -59,8 +59,8 @@ jobs:
       # lines. The zeros are a placeholder and will not match anything: that is deliberate, so an
       # unfilled workflow cannot deploy.
       expect: |
-        a2cff3de9356a033881ae6bd798c78f3e36d5f5a7cea4166e174a32f8b7c3f6b     9154  404.html
-        df766e20bce90a09423db5d63851f1b1fbeb0d5c10a5518fcc5947cde4f26e35     7672  gw44-sw.js
-        a2cff3de9356a033881ae6bd798c78f3e36d5f5a7cea4166e174a32f8b7c3f6b     9154  index.html
+        40cd46137ccfac2fb7b238536d763574bf4a8d4236e0b07567db520b47cda084     9154  404.html
+        93396eb6bbb595519c0050adf381056e7317e8e6e0b05d5d8f988937d0de86a9     7672  gw44-sw.js
+        40cd46137ccfac2fb7b238536d763574bf4a8d4236e0b07567db520b47cda084     9154  index.html
     secrets:
       gw44-read-key: ${{ secrets.GW44_READ_KEY }}
