@@ -1,0 +1,6 @@
+{
+  "name": "The State Collection",
+  "description": "256 wards, rendered on-chain. The minter chooses the design; the minting wallet salts the hand. The renderer is a pure function of the record, and the collection's interface is served from the chain.",
+  "external_link": "https://thestate.dnzn.dev/",
+  "image": "<IMAGE>"
+}

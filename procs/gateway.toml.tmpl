@@ -1,0 +1,33 @@
+# Rendered into cache/gateway.toml by tools/gateway.sh, which substitutes the three $GATEWAY_* names
+# below and nothing else. Everything here that is not substituted is a property of the gateway's own
+# behaviour, which is why it is tracked rather than generated.
+# There is no bind address here because the pin has none: `cmd/server/main.go` calls
+# `http.ListenAndServe(":"+config.ServerPort, …)`, so the server is on EVERY interface whatever
+# this file says, and a host written into ServerPort would make an address Go rejects.
+# `tools/gateway.sh` prints that fact at startup rather than printing a loopback URL.
+ServerPort = "$GATEWAY_PORT"
+RunAsHttp = true
+IsBehindHttpsProxy = false
+HomePage = "/"
+# Any origin, which with the listener above means any page on any host that can reach the port.
+# Kept because the four-label `<app>.<chain>.w3.localhost` form a browser uses is a different origin
+# from the page under test, and narrowing it would break the one client this gateway exists for.
+CORS = "*"
+defaultChain = $GATEWAY_CHAIN_ID
+requestLimit = 50
+# OFF, deliberately. With the page cache on, a gateway keeps serving the previous document after an
+# upload lands, so `make gateway-check` would compare a cached body with a fresh `html()` and fail
+# for a reason that has nothing to do with the chain -- or, worse, pass on a cached body that
+# happens to still match. A local gateway exists to be read now.
+[pageCache]
+enabled = false
+[nsDefaultChains]
+# The alias takes a chain id, and must: the pin validates this table at startup and an alias naming
+# a chain [chainConfigs] does not carry is fatal, not inert. So "anvil" reads as "the chain this
+# local gateway serves", which is the only chain it ever has.
+[name2chain]
+"anvil" = $GATEWAY_CHAIN_ID
+[chainConfigs]
+    [chainConfigs.$GATEWAY_CHAIN_ID]
+    "ChainID" = $GATEWAY_CHAIN_ID
+    "RPC" = "$GATEWAY_RPC"

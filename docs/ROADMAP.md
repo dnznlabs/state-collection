@@ -1,0 +1,110 @@
+# State · roadmap
+
+What is left between this tree and a finished collection, and what "done" means at each step. The
+contracts, the renderer, the dapp and the runbook are built; what remains is running them on public
+chains and then closing the doors.
+
+Milestones run in order. A milestone is done when every criterion below it is met: a command someone
+else can run and watch pass, or, where the criterion accepts a judgement, a written sign-off that says
+so. A criterion that changes is amended here, in the same change as whatever moved it.
+
+| Milestone | Goal | Status |
+|:--|:--|:--|
+| [Sepolia](#sepolia) | The audited tree deployed and run end to end on Sepolia from this repository, and a person accepts the product from a browser wallet | not started |
+| [Mainnet](#mainnet) | The runbook Sepolia proved, executed on mainnet behind a written go/no-go. Ends live, correct and **still owned** | not started |
+| [Locks and renounce](#locks-and-renounce) | Every one-way door closed in order and ownership renounced, after mainnet has been watched under real use | not started |
+
+**Entry, before any of them: the final audit.** `make audit` on this repository, its record filed
+under `audits/`, `SECURITY.md` written from it, and the reviewed commit tagged. From then on every
+deploy passes RUNBOOK step 1b's audit gate, which refuses to run without that record: `make
+audit-check` alone exits 0 in a tree with no record. A `src/` change after the audit is a new audit,
+not a footnote.
+
+## Sepolia
+
+The contracts on Sepolia today were deployed from an earlier history and from source that has since
+changed, so this is a fresh deployment, not a continuation.
+
+1. **`RUNBOOK.md` executed on Sepolia from a commit that passes step 1b's audit gate**, every transaction
+   in the filled § Record table committed as `deployments/11155111.md` with the deployment record.
+2. **Verified source:** `tools/etherscan-check.mjs` ends `3 address(es) on chain 11155111 show this
+   tree's source` (RUNBOOK step 6).
+3. **The page is served two ways:** `https://thestate.dnzn.dev/` shows the footer commit recorded in
+   § Record, with `deploy/gw44.json` naming the new `App`; and the chain-qualified `web3://` client of
+   RUNBOOK step 6 prints `web3://: byte-identical to html()`.
+4. **A mint from a browser wallet, not a script, by an account that is not the deployer**, and the
+   gallery shows wards from two wallets with visibly different hands. A wallet on another network is
+   refused at the button and at the press, and the network menu can switch it.
+5. **The fee path proved end to end:** RUNBOOK § The payee proof passes all three checks against the
+   new `State`, and the balance of every `State` this collection has left on Sepolia is swept and
+   distributed (RUNBOOK step 2·0).
+6. **The page on a phone:** every control on every route usable at phone width with no horizontal
+   overflow, and a holder can burn a ward from its page and see the collection say so, measured in a
+   browser against the Sepolia deployment.
+7. **The terminal sequence rehearsed on a separate, throwaway deployment**, never the one above:
+   `setContractURI` → `lockRenderer()` → `lockPayee()` → `App.lock()` → `renounceOwnership()` on
+   `State` → `renounceOwnership()` on `App`, each verified by a read before the next. What it teaches
+   is written into [Locks and renounce](#locks-and-renounce), not into `RUNBOOK.md`, which stays
+   lock-free.
+8. **Every deviation from the runbook found on the run is folded back into `RUNBOOK.md`.**
+9. **External rendering recorded:** whether a third-party indexer shows the collection and ward #1's
+   image, with its response. A viewer that ignores a `data:` image is a finding, not a blocker.
+10. **A person has used the dapp from a wallet and signed off, in writing.** A judgement, so a
+    sign-off.
+
+## Mainnet
+
+The mainnet key never touches an automated machine: the run is prepared and checked there, and a
+person signs.
+
+1. **A written go/no-go before the first transaction.** It names the payee, records `cast base-fee`
+   against RUNBOOK § 1's table, and records two re-reads taken that day: `make chunk-check` on mainnet
+   compared with § 1's table, because contract-creation pricing is what decides whether a local gas
+   total holds; and RUNBOOK step 1b's audit gate passing at the commit being deployed. It also decides branch
+   protection on `main`, which from here on is the source of immutable contracts.
+2. **`RUNBOOK.md` executed in order**, every transaction hash recorded against its step and committed
+   as `deployments/1.md` with the deployment record.
+3. **`contractURI()` returns the final JSON**, byte-compared as RUNBOOK step 6 does.
+4. **`html()` equals the artifact § Record names**, compared against the uploaded bytes and never a
+   rebuild (`docs/design.md` § The bundle is a build, not a file).
+5. **Verified source:** `tools/etherscan-check.mjs` passes for all three contracts on chain 1.
+6. **The gateway serves mainnet:** `deploy/gw44.json` gains chain `1` with this `App` and makes it the
+   default, `deploy/chains.json` gains a mainnet endpoint, and `https://thestate.dnzn.dev/` serves the
+   mainnet document while Sepolia's moves to `https://thestate.dnzn.dev/11155111/`. Both load. This
+   step comes after criterion 4, so the site never points at an unverified document.
+7. **Nothing is locked and nothing renounced:** `rendererLocked()`, `payeeLocked()` and `App.locked()`
+   all read `false`.
+8. **Ownership moves to the ops multisig, last, and is proved.** Before anything is sent, the vault
+   `0x00c0e88778E3e3d17AcaaBC7550deC7Ab61F3790` reads as a contract with the expected signer set.
+   Then `transferOwnership` on both contracts, and `owner()` reads that vault on both. One switchover
+   covers both chains, so Sepolia's contracts move with mainnet's. After it, every `setRenderer`,
+   `setContractURI` and `setPayee` is a multisig proposal: custody is bought with response time, on
+   purpose.
+
+The one irreversible thing this milestone does is deploy immutable contracts: their addresses,
+bytecode and chunk payload can afterwards only be abandoned, never changed. That is why the go/no-go
+exists.
+
+## Locks and renounce
+
+Entered only once mainnet has been **watched**: real mints, real wallets, real indexers, and a final
+fee destination. That is a judgement over time, not a runbook step, which is why this is its own
+milestone. After it, nothing in this repository can change anything on chain again, including a
+mistake made here. The order is `docs/design.md` § One-way doors; every send is a multisig proposal.
+
+1. **A written go/no-go**, separate from mainnet's, recording what was observed under real use and
+   that nothing is left to change.
+2. **The payee is final, and proved again** with RUNBOOK § The payee proof before `lockPayee()`.
+3. **Parity passes on the exact deployed path tables** before `lockRenderer()`: the art is fixed at
+   that transaction, and a green `main` is not the same claim as the deployed renderer being the
+   reviewed one.
+4. **The locks in order**, each verified by a read before the next: `setContractURI` if the metadata
+   is changing at all, then `lockRenderer()`, then `lockPayee()`. Both lock reads end `true`.
+5. **`renounceOwnership()` on `State`, then the dapp rebuilt with `RENOUNCED=<that tx hash>` and
+   re-uploaded, then `renounceOwnership()` on `App`.** `App`'s renounce freezes the page, so the link
+   to `State`'s renounce has to be in it first.
+6. **Every hash recorded**, and the README updated to say the collection is immutable and unowned.
+
+`App.lock()` is out of scope unless there is by then a reason to claim the document is immutable: the
+dapp is the component most likely to need a fix, and leaving it unlocked freezes nothing else. If it
+is sent, it goes before `App`'s renounce.

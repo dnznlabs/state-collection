@@ -1,0 +1,25 @@
+# The files `make audit` reviews: one repo-relative path per line. `#` lines and blank lines are ignored.
+#
+# All of src/, and every script that deploys or uploads.
+# The renderer, the palette and the number formatting are in although CI checks them byte for byte against
+# an independent JS renderer (`make parity`): they ship, and a file left out is a hash no review covers.
+# A new file under src/ gets a line here in the same PR.
+#
+#   scripts/forge/       a deploy script sets constructor arguments and hands over ownership, and the payee
+#                        comes from `vm.envAddress`, which rejects an unset variable and not a wrong one
+#
+# Excluded, each with its reason:
+#   test/                not shipped
+#   lib/                 dependencies we did not write
+
+scripts/forge/Chunks.s.sol
+scripts/forge/Deploy.s.sol
+scripts/forge/DeployApp.s.sol
+src/App.sol
+src/State.sol
+src/WardRenderer.sol
+src/interfaces/IWardRenderer.sol
+src/lib/Design.sol
+src/lib/Hand.sol
+src/lib/Num.sol
+src/lib/Palette.sol

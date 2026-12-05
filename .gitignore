@@ -1,0 +1,53 @@
+# Foundry
+cache/
+out/
+
+# Built dapp — rebuilt by app/build.mjs, and network-specific once addresses
+# are substituted. scripts/forge/Chunks.s.sol reads it from disk, never from git.
+app/dist/
+
+# Node
+node_modules/
+
+# Devbox
+.devbox/
+
+# Where the audit runner cloned its skill before it used ~/.cache/forge-audit. This machine's skill links
+# can still point here until the next `make audit` moves them, so it stays ignored and not deleted.
+audits/.skills/
+
+# Env
+.env
+.env.*
+!.env.example
+
+# fragment: forge-anvil
+cache/
+out/
+# Dev-chain broadcast logs are throwaway; real-network ones are the deployment record.
+!/broadcast
+/broadcast/*/31337/
+/broadcast/*/31338/
+/broadcast/**/dry-run/
+# Scratch the gates and the tools write: a log tee'd out of a run, a blind tree, a mutant.
+tmp/
+.env
+.env.*
+!.env.example
+
+# fragment: dapp
+# Built bundle: network-specific once addresses are substituted.
+app/dist/
+node_modules/
+
+# fragment: onchain-dapp
+app/chain/
+
+# fragment: forge-audit
+# Audit scratch. The skill writes .solidity-auditor/runs/<stamp>/ into the repo on every
+# scan whatever flags it gets, and scripts/audit.sh relocates those bytes under
+# audits/<date>/ — without this, every audit would land in git twice.
+.solidity-auditor/
+# The skill's per-scan bundle, `mktemp -d ./.audit-XXXXXX`. A scan that dies leaves it behind by
+# design, and unignored it would make the next audit's provenance record itself as dirty.
+.audit-*/

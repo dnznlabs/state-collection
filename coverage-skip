@@ -1,0 +1,17 @@
+# Tests excluded from `make coverage`, one name per line, no parentheses and no path.
+#
+# `forge coverage --ir-minimum` recompiles at minimal optimisation and inserts per-line counters,
+# so gas changes by construction. A test that asserts a measured gas frame fails under that binary
+# for that reason and no other, and excluding it is the only way to keep the coverage figures of
+# the rest.
+#
+# A name belongs here only with that evidence, in the PR that adds it: the test fails
+# `FOUNDRY_OPTIMIZER=false forge test --match-test <name>` and passes
+# `forge test --match-test <name>`. The first command is the membership test because it changes the
+# same thing coverage changes and measures no coverage at all; anything that fails for another
+# reason is a broken test, not an exclusion.
+#
+# A name here that is no test in this project is an error, not a silent no-op: the gate compares
+# this list against `forge test --list` before it runs.
+#
+# Empty on a fresh scaffold: every test passes `FOUNDRY_OPTIMIZER=false forge test`.

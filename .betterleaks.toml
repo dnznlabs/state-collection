@@ -1,0 +1,16 @@
+# Self-contained: never add an extend.path outside this repo.
+title = "project"
+
+[extend]
+useDefault = true
+
+# Project rules and allowlists below.
+
+# fragment: forge-anvil
+# The tree scan reads every file under the project root, and lib/ is vendored source nobody here
+# wrote: a fresh scaffold's lib/solady/test/ alone carries five test keys. Allowlisted by path and
+# not by rule id on purpose — a rule id turns the finding off everywhere, including in src/, while
+# a path leaves every rule live outside the directory it names. A newly vendored directory gets a
+# line of its own here; it never gets a rule id.
+[allowlist]
+paths = ['''^lib/''']

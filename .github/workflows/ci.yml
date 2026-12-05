@@ -1,0 +1,192 @@
+name: ci
+
+# Not on a change that touches only Markdown: nothing the suite tests can have moved, and a plan
+# or a status row should not cost a full run. A change that touches any other file, under docs/
+# included, runs as before.
+on:
+  push:
+    branches: [main]
+    paths-ignore: ["**.md"]
+  pull_request:
+    paths-ignore: ["**.md"]
+
+# One run per change. Branches run through their pull request only. A newer
+# push to a pull request cancels the run it supersedes; runs on main are
+# never cancelled.
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  ci:
+    runs-on: ubuntu-latest
+    steps:
+      - name: checkout
+        uses: actions/checkout@v7
+        with:
+          submodules: recursive
+
+      - name: devbox
+        uses: ./.github/actions/devbox
+
+      - name: cache pre-commit
+        uses: actions/cache@v5
+        with:
+          path: ~/.cache/pre-commit
+          key: pre-commit-${{ runner.os }}-${{ hashFiles('.pre-commit-config.yaml') }}
+
+      # betterleaks lives in .pre-commit-config.yaml; running it here makes the scan independent of
+      # whether a clone ever ran `pre-commit install`. The `betterleaks-tree` alias is the one that
+      # scans the tree: the commit-time hook is `betterleaks git --staged`, which under --all-files
+      # has no staged diff and reports `scanned ~0 bytes` while passing whatever the tree holds.
+      # Whole tree, not the diff, because the net may have been absent for earlier commits.
+      - name: secrets — betterleaks over the whole tree
+        shell: bash
+        env:
+          LEAK_LOG: ${{ runner.temp }}/leaks.log
+        run: |
+          set -eo pipefail
+          devbox run -- pre-commit run betterleaks-tree --hook-stage manual --all-files --verbose 2>&1 | tee "$LEAK_LOG"
+          # A scan of nothing passes. Assert it read the tree before trusting the result. Five
+          # digits or more, so the floor is 10,000 bytes: a contracts-only scaffold's tracked
+          # bytes are well under 100,000, which would leave the gate resting on whatever
+          # `.devbox/` happens to hold on the runner rather than on the tree.
+          grep -qE 'scanned ~[1-9][0-9]{4,} bytes' "$LEAK_LOG" \
+            || { echo "secrets: the scan read almost nothing — the gate is not measuring the tree"; exit 1; }
+
+      - name: cache solc
+        uses: actions/cache@v5
+        with:
+          path: ~/.svm
+          key: svm-${{ runner.os }}-${{ hashFiles('foundry.toml') }}
+
+      - name: build — no solc warning, no lint finding
+        shell: bash
+        env:
+          BUILD_LOG: ${{ runner.temp }}/build.log
+        run: |
+          set -eo pipefail
+          devbox run -- forge build --force 2>&1 | tee "$BUILD_LOG"
+          # Proves the compile ran before asserting what it did not print.
+          grep -q 'Compiler run successful' "$BUILD_LOG"
+          ! grep -q 'warning\[' "$BUILD_LOG"
+          # forge's own linter writes `warning[<lint-id>]` and solc writes `Warning (NNNN):`. Both
+          # come out of this one build: `lint_on_build` is forge's default, so a lint command of
+          # its own would add nothing. `ignored_warnings_from` in `foundry.toml` keeps a pinned
+          # library's own warnings out; the gate itself is never relaxed.
+          ! grep -q 'Warning (' "$BUILD_LOG"
+
+      - name: fmt
+        run: devbox run -- make fmt
+
+      - name: test
+        run: devbox run -- make test
+
+      - name: parity
+        # One step, deliberately. `make parity` runs the forge half and then
+        # `node test/parity.mjs`, and make stops at the first failure — which is
+        # what keeps the node half from comparing stale out/parity fixtures left
+        # by a forge run that failed partway and reporting `parity ok` over a
+        # broken renderer. Never split this into two steps.
+        run: devbox run -- make parity
+
+      - name: lint suppressions — 14 under src/
+        shell: bash
+        run: |
+          set -eo pipefail
+          # A `forge-lint: disable-next-line` left behind after a real fix
+          # breaks the one-directive-per-flagged-line argument silently, and nothing else catches it. This counts directives, not
+          # findings — 14 directives suppress 19 findings, because some lines
+          # carry two casts.
+          #
+          # It is a tripwire, not a proof. The property that matters — one
+          # directive per distinct flagged line — is not runnable on a clean
+          # repo, where there are no findings to count. Changing this number is
+          # meant to be a deliberate edit with a reason in the commit.
+          expected=14
+          actual=$(grep -rn --include='*.sol' 'forge-lint: disable-next-line' src/ | wc -l)
+          echo "disable-next-line directives under src/: ${actual} (expected ${expected})"
+          [ "${actual}" -eq "${expected}" ]
+
+      # After test, because the row count it compares is the suite's. `forge snapshot --check`
+      # alone passes on a row for a test that no longer exists; the target checks the count too.
+      - name: gas snapshot
+        run: devbox run -- make snapshot-check
+
+      # The coverage gate is OFF. The fragment's coverage gate is unreachable for any project whose src/ holds a contract that does not compile at
+      # minimal optimisation, and coverage-skip cannot reach it because compilation precedes test
+      # selection. Here that contract is src/WardRenderer.sol.
+      #
+      # Measured before turning it off: not the pinned compiler (0.8.30 fails identically and
+      # names the contract, which 0.8.26 does not), and not one function — stubbing each of the
+      # renderer's sixteen string builders in turn still fails. So there is no in-project fix
+      # that does not change bytecode the parity gate exists to pin. It has never passed here.
+      #
+      # The fix is a coverage-exclude in the fragment, which keeps the floors for the other seven src/
+      # files instead of giving up all eight. Turning this back on is this block, uncommented,
+      # and it belongs in the change that takes that fragment update. `make coverage` still runs
+      # by hand.
+      #
+      # - name: coverage
+      #   run: devbox run -- make coverage
+
+      # Last. Slither runs its own `forge build --build-info --skip ./test/** --force`, which
+      # leaves out/ with no test artifacts, so a step behind it that reads out/ pays a full
+      # rebuild. Correctness is unaffected either way — forge rebuilds what is missing — so this
+      # is ordered rather than guarded.
+      - name: slither
+        run: devbox run -- make slither
+
+      - name: working tree clean
+        shell: bash
+        run: |
+          if [ -n "$(git status --porcelain)" ]; then
+            git status --porcelain
+            exit 1
+          fi
+
+  # The first job checks out submodules, so it can never see what a contributor's first clone sees.
+  # On an empty lib/ forge clones each dependency's default branch rather than the pin, and writes
+  # a foundry.lock of whatever it landed on: untracked, that leaves the tree dirty, and the clean
+  # check of the job above passes only because the submodules were already there. This job is the
+  # one that reads the tracked lock, and it is deliberately not a `needs:` of anything.
+  clone-without-submodules:
+    runs-on: ubuntu-latest
+    steps:
+      # No `submodules` input: lib/ arrives empty, as it does for anyone cloning the repository.
+      - name: checkout
+        uses: actions/checkout@v7
+
+      - name: devbox
+        uses: ./.github/actions/devbox
+
+      # The lock is the population the clean result below runs over. Absent, forge writes one
+      # during the build and the clean check fails on a file nobody committed.
+      - name: foundry.lock is tracked
+        run: git ls-files --error-unmatch foundry.lock
+
+      - name: setup
+        run: devbox run -- make setup
+
+      - name: build from a tracked lock
+        shell: bash
+        env:
+          BUILD_LOG: ${{ runner.temp }}/build.log
+        run: |
+          set -eo pipefail
+          devbox run -- make build 2>&1 | tee "$BUILD_LOG"
+          # forge warns rather than fails when a submodule sits at a revision the lock does not
+          # name, so the warning is the only signal that the pins and the lock have drifted.
+          ! grep -q 'revision mismatch' "$BUILD_LOG"
+
+      - name: working tree clean
+        shell: bash
+        run: |
+          if [ -n "$(git status --porcelain)" ]; then
+            git status --porcelain
+            exit 1
+          fi

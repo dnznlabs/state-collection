@@ -1,0 +1,35 @@
+/* A deliberately plain stylesheet. A design system replaces this file and layout.html, nothing else. */
+:root{--bg:#fff;--fg:#111;--soft:#666;--line:#ccc;--warn:#9a6700;--bad:#b3261e}
+html.dark{--bg:#111;--fg:#eee;--soft:#999;--line:#444;--warn:#d4a72c;--bad:#f2867e}
+*{box-sizing:border-box}
+html{background:var(--bg);color-scheme:light}
+html.dark{color-scheme:dark}
+body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.5 system-ui,sans-serif}
+a{color:inherit}
+button{font:inherit;color:inherit;background:none;border:1px solid var(--line);padding:6px 12px;cursor:pointer}
+.frame{max-width:800px;margin:0 auto;padding:0 16px;min-height:100vh;display:flex;flex-direction:column}
+main{flex:1}
+[hidden]{display:none!important}
+.nav{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px;padding:12px 0;border-bottom:1px solid var(--line)}
+.navr{display:flex;flex-wrap:wrap;align-items:center;gap:12px}
+.navr a.on{font-weight:700}
+.anchor{position:relative}
+.pill.warn,.status.warn{color:var(--warn);border-color:var(--warn)}
+.status{color:var(--soft)}.status.bad,.notice.err,.row.err .n{color:var(--bad)}
+.menu{position:absolute;right:0;top:100%;margin-top:4px;border:1px solid var(--fg);background:var(--bg);min-width:160px;z-index:2}
+.menu div{padding:8px 12px}.menu div.k{color:var(--soft)}.menu div.on{background:var(--fg);color:var(--bg)}
+.menu div[data-a],.menu div[data-t]{cursor:pointer}
+#net-menu{min-width:240px}
+.eyebrow{color:var(--soft);margin:32px 0 8px}
+.notice{color:var(--soft);margin:32px 0}
+.notice button{border:0;padding:0;text-decoration:underline}
+.ledger{border-top:1px solid var(--line)}.ledger.log{border-top:0}
+.row{display:flex;justify-content:space-between;align-items:baseline;gap:16px;padding:10px 0;border-bottom:1px solid var(--line)}
+.row .sub{color:var(--soft);font-size:13px}.row .n{font-weight:700;font-size:20px}
+.btn{background:var(--fg);color:var(--bg);border-color:var(--fg)}
+.btn.sec{background:none;color:var(--fg)}
+.btn.off{background:none;color:var(--soft);border-color:var(--line);cursor:default}
+.actions{display:flex;align-items:center;gap:16px;flex-wrap:wrap;margin-top:24px}
+.doc pre,.scroll{overflow-x:auto}
+.dtab{border-collapse:collapse}.dtab th,.dtab td{text-align:left;padding:8px 16px 8px 0;border-bottom:1px solid var(--line)}
+footer{display:flex;justify-content:space-between;border-top:1px solid var(--line);margin-top:48px;padding:12px 0 32px;color:var(--soft);font-size:13px}

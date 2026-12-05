@@ -1,0 +1,1027 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>THE STATE COLLECTION · dnzn labs</title>
+<script>
+/* The page's only access to localStorage, so a browser that refuses storage costs the page nothing:
+   every read and write goes through here, and test/page.test.mjs refuses a second site. It is
+   declared in the head because the theme has to be set before the first paint, and a top-level
+   `const` in a classic script is visible to the scripts that follow.
+
+   The key here is the literal, because model.js is inlined further down and `Model.storeKey` does
+   not exist yet; every other key in the document is built by that function, and page.test.mjs pins
+   the two to the same string. */
+/*store*/
+const store = {
+  get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } },
+  set(k, v) { try { localStorage.setItem(k, v); } catch (e) {} },
+};
+/*store*/
+(function () { var t = store.get('theme') || 'system'; var d = t === 'dark' || (t === 'system' && matchMedia('(prefers-color-scheme:dark)').matches); document.documentElement.className = d ? 'dark' : ''; })();
+</script>
+<style>
+:root{--paper:#FCFCFA;--ink:#161616;--muted:#6F6F6B;--dim:#A3A39E;--rule:#DCDCD7;--accent:oklch(.47 .09 75);--amber:#B8741A;--err:#B23A2E;--mono:ui-monospace,"SF Mono",Menlo,Consolas,monospace;--sans:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+html.dark{--paper:#111311;--ink:#ECECE6;--muted:#8A8A85;--dim:#5C5E5A;--rule:#2E302E;--accent:oklch(.58 .09 75);--amber:#CE9640;--err:#D06456}
+*{box-sizing:border-box}
+/* The canvas, explicitly. Relying on background propagation from body leaves the area below a short
+   page to the browser's own canvas colour, which reads white in dark mode; color-scheme carries the
+   same news to the scrollbars and form controls, which body's background cannot. */
+html{background:var(--paper);color-scheme:light}
+html.dark{color-scheme:dark}
+body{margin:0;background:var(--paper);color:var(--ink);font:13px var(--mono);font-variant-numeric:tabular-nums}
+a{color:inherit;text-decoration:none}a:hover{color:var(--accent)}
+.quiet{color:var(--muted)}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer}
+/* A column at least a viewport tall, so #view takes the slack and the footer is always at the bottom:
+   the mint and the wallet notices are short enough to leave it halfway up the page otherwise. dvh
+   first, vh behind it for anything that does not know dvh. */
+.frame{max-width:960px;margin:0 auto;padding:0 24px;min-height:100vh;min-height:100dvh;display:flex;flex-direction:column}
+main{flex:1}
+nav{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:16px 0;border-bottom:1px solid var(--rule)}
+.lockup{display:flex;align-items:center;gap:10px;white-space:nowrap;flex-shrink:0}.lockup b{font-size:14px;letter-spacing:.04em}.lockup small{font-size:10px;letter-spacing:.12em;color:var(--dim)}
+.navr{display:flex;align-items:center;gap:16px;font-size:12px}.folded{display:none}
+.navr>a.on{font-weight:700;text-decoration:underline 2px;text-underline-offset:5px}
+.pill{border:1px solid var(--rule);padding:6px 10px;display:inline-flex;align-items:center;gap:6px}.pill.ink{border-color:var(--ink);padding:6px 14px}
+.eyebrow{font:600 11px var(--mono);letter-spacing:.08em;text-transform:uppercase;color:var(--muted);margin:40px 0 12px}
+.eyebrow.amber{color:var(--amber)}
+h1{font-size:28px;font-weight:700;letter-spacing:-.015em;margin:40px 0 8px}
+p.prose{font:15px/1.65 var(--sans);color:var(--muted);max-width:720px;margin:0 0 24px}
+.btn{background:var(--ink);color:var(--paper);padding:11px 20px;display:inline-block}
+.btn.sec{background:none;color:var(--ink);border:1px solid var(--ink);padding:10px 20px}
+.btn.off{background:none;color:var(--dim);border:1px solid var(--rule);padding:10px 20px;cursor:default}
+.two{display:grid;grid-template-columns:320px 1fr;gap:40px;align-items:start}.two.side{grid-template-columns:1fr 280px}
+.ledger{border-top:1px solid var(--ink);max-width:640px}
+.row{display:grid;grid-template-columns:1fr auto;gap:2px 20px;padding:12px 0;border-bottom:1px solid var(--rule);align-items:baseline}
+.row b{font-size:13px}.row .n{font-weight:700;font-size:20px}.row .sub{font-size:11.5px;color:var(--dim);margin-top:3px}.row .sub:empty{display:none}
+.row .note{font:13px var(--sans);color:var(--muted)}
+.row.dim b,.row.dim .n{color:var(--muted)}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(148px,1fr));border-top:1px solid var(--rule);border-left:1px solid var(--rule)}
+.cell{border-right:1px solid var(--rule);border-bottom:1px solid var(--rule);padding:12px;display:block}
+.cell svg{width:100%;display:block}
+.cell .id{display:flex;justify-content:space-between;margin-top:8px;font-size:11.5px}.cell .id span{color:var(--dim)}
+.picks{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 2px}
+.picks button{border:1px solid var(--rule);padding:7px 10px;font-size:12px}
+.picks button.on{background:var(--ink);color:var(--paper);border-color:var(--ink)}
+.picks button.no{color:var(--dim);border-style:dashed;cursor:default}
+.tl{font:600 10.5px var(--mono);letter-spacing:.08em;text-transform:uppercase;color:var(--dim);margin-top:18px}
+.preview svg{width:100%;display:block;border:1px solid var(--rule)}
+.hand{font:12px/1.6 var(--sans);color:var(--muted);margin-top:12px}
+footer{display:flex;justify-content:space-between;flex-wrap:wrap;gap:12px;border-top:1px solid var(--rule);margin-top:64px;padding:16px 0;font-size:11px;color:var(--dim)}
+.fl{display:flex;align-items:center;gap:12px}.ico{display:inline-flex;align-items:center;color:inherit}.ico svg{width:14px;height:14px;flex:none}
+/* Drawn rather than a `·` glyph, whose height sits on the font's x-height, not the row's centre. */
+.fsep{width:3px;height:3px;border-radius:50%;background:currentColor;flex:none}
+.menu{position:absolute;right:0;top:calc(100% + 4px);border:1px solid var(--ink);background:var(--paper);min-width:120px;font-size:12px;z-index:2}
+.menu div{padding:9px 12px}.menu div.k{color:var(--muted);font:12px/1.5 var(--sans)}#who-menu{min-width:240px;max-width:calc(100vw - 32px)}
+/* Every row a visitor presses is a row of its own, the <a> rows wallet.js returns for a phone as much as the
+   rest: the fragment emits those links and ships no rule for them. */
+.menu .h{font:600 10.5px var(--mono);letter-spacing:.08em;text-transform:uppercase;color:var(--dim);padding:10px 12px 2px;border-top:1px solid var(--rule)}.menu .h:first-child{border-top:0}
+.menu div:not(.k):not(.h),.menu a{display:flex;align-items:center;padding:9px 12px;box-sizing:border-box;cursor:pointer}.menu a{color:var(--ink)}.menu a:hover{color:var(--accent)}.menu [hidden]{display:none}
+.menu div.sw{min-height:44px;border-top:1px solid var(--rule)}.menu div.sw:hover{color:var(--accent)}#netmsg{color:var(--amber)}.menu div.on{background:var(--ink);color:var(--paper)}
+.gridpad{display:grid;grid-template-columns:repeat(7,22px);gap:2px;margin:6px 0 8px;touch-action:none;user-select:none}
+.gridpad span{width:22px;height:22px;border:1px solid var(--rule);display:block}
+.gridpad span.m{border-style:dashed}
+.gridpad span.on{background:var(--ink);border-color:var(--ink)}
+input[type=range]{width:100%;accent-color:var(--ink);margin:6px 0}
+/* Small widths, and only these: `collection` leaves the row, because the lockup is the same link,
+   and the theme button folds into the connect menu (.folded), so the header stays one row. Then the wordmark gives way: its sub-label below 420 px, under which the
+   row would hold it with under 40 px to spare, and THE STATE below 360, where the mark is the lockup. */
+@media (max-width:720px){.two,.two.side{grid-template-columns:1fr}.frame{padding:0 16px}.navr{gap:10px;font-size:11px}#nav-g,#theme{display:none}.folded{display:block}}
+@media (max-width:460px){.lockup{gap:7px}.lockup b{font-size:13px}.pill.ink{padding:5px 10px}}
+@media (max-width:419px){.lockup small{display:none}}
+@media (max-width:359px){.lockup b{display:none}}
+@media (prefers-reduced-motion:no-preference){.cell svg{transition:opacity 250ms ease}}
+
+.cell img{width:100%;display:block;aspect-ratio:1}
+.preview img{width:100%;display:block;border:1px solid var(--rule)}
+.notice{font:15px/1.65 var(--sans);color:var(--muted);max-width:60ch;margin:40px 0}
+.notice a,.notice button{color:var(--ink);border-bottom:1px solid var(--ink)}
+.err{color:var(--err)}
+.doc{max-width:760px;min-width:0}.doc h2{font-size:18px;margin:56px 0 12px}.doc h3{font-size:13px;margin:28px 0 8px}
+.doc p{font:15px/1.65 var(--sans);color:var(--muted);margin:0 0 14px}
+.doc code{font:12.5px var(--mono);color:var(--ink);overflow-wrap:anywhere}
+.doc pre{font:12px/1.6 var(--mono);border:1px solid var(--rule);padding:12px 14px;overflow-x:auto;margin:0 0 14px}
+.doc a[target="_blank"],.toc button{border-bottom:1px solid var(--rule)}.toc{display:flex;flex-wrap:wrap;gap:6px 18px;font-size:12px}.toc .eyebrow{display:none}
+/* The docs layout: the sections beside the text, and on a phone the same buttons as a row under the title. */
+@media (min-width:721px){.docgrid{display:grid;grid-template-columns:150px minmax(0,1fr);column-gap:40px}.docgrid>*{grid-column:2}
+.docgrid .toc{grid-area:1/1/3/2;align-self:start;position:sticky;top:20px;margin-top:40px;flex-direction:column;align-items:flex-start;gap:0;font-size:11.5px;line-height:2.05;color:var(--muted)}
+.toc .eyebrow{display:block;font-size:10px;margin:0 0 6px}.toc button{border-bottom:0;text-align:left}.toc button:hover{color:var(--ink)}}
+.scroll{overflow-x:auto;margin:0 0 14px}
+.dtab{width:100%;border-collapse:collapse;border-top:1px solid var(--ink);font-size:12.5px}
+.dtab th{font:600 10.5px var(--mono);letter-spacing:.08em;text-transform:uppercase;color:var(--dim);text-align:left;padding:10px 16px 10px 0;border-bottom:1px solid var(--rule)}
+.dtab td{padding:11px 16px 11px 0;border-bottom:1px solid var(--rule);vertical-align:baseline;white-space:nowrap}
+.dtab td .sub{font-size:11px;color:var(--dim);margin-top:3px}.dtab td.w{white-space:normal;font:12.5px/1.5 var(--sans);color:var(--muted)}
+/* 44 x 44 targets, on a phone only: above 720 px every control keeps its own size. Height is bought
+   with a box and never with type. A link or button that sits in a line of text grows to 44 px and hands
+   the line its height back with a negative margin, so nothing around it moves; its underline becomes a
+   text decoration, because a border would drop with the box. A link inside a <pre> is a word in a command
+   and stays inline, the one exemption here by rule. */
+#c3{border-bottom:1px solid var(--ink)}
+@media (max-width:720px){
+nav{padding:6px 0}.lockup,.navr>a,#who{min-height:44px;min-width:44px}.navr>a:not(#nav-g){display:inline-flex;align-items:center;justify-content:center}#who{justify-content:center}
+.menu div:not(.k):not(.h),.menu a{min-height:44px;padding:0 12px}
+.eyebrow a{min-width:44px}
+.eyebrow a,.notice a,.notice button,a.quiet,#c3,a[href="#/mine"],a[title^="0x"]{display:inline-flex;align-items:center;min-height:44px;margin:-16px 0;vertical-align:baseline}
+.notice a,.notice button,#c3{border-bottom:0;text-decoration:underline 1px var(--ink);text-underline-offset:3px}
+pre a[title^="0x"]{display:inline;min-height:0;margin:0}
+.toc{row-gap:0}.toc button{min-height:44px;border-bottom:0;text-decoration:underline 1px var(--rule);text-underline-offset:4px}
+.picks button{min-height:44px;min-width:44px}
+.btn{display:inline-flex;align-items:center;justify-content:center;min-height:44px;box-sizing:border-box}
+input[type=range]{height:44px;margin:0}
+footer{padding:0 0 4px;gap:0 12px}footer .fl{gap:8px}footer a{display:inline-flex;align-items:center;min-height:44px;min-width:44px}
+/* The icons' 44px boxes hang over the space around the 14px drawings, so the footer keeps to one line. */
+.ico{justify-content:center;margin:0 -15px}.ico+.ico{margin-left:-5px}
+}
+@media (max-width:390px){footer{font-size:10px}}
+/* Burn, in this page's tokens. The
+   checkbox is drawn rather than native so its box is the 44 px target and its mark stays 16 px. The fill
+   moves only for a visitor who has not asked for less motion; the other is shown seconds (holdToFire). */
+.danger{margin-top:26px;max-width:60ch}.danger summary{cursor:pointer;color:var(--muted);font-size:12px;width:max-content;min-width:44px;padding:13px 0;line-height:18px}.danger summary:hover{color:var(--ink)}.danger .help{font:12px/1.55 var(--sans);color:var(--muted);margin:0 0 10px}
+.ack{display:flex;gap:6px;align-items:flex-start;font:12px/1.55 var(--sans);color:var(--ink);margin:0 0 4px;cursor:pointer}.ack span{padding-top:12px}.ack input:disabled+span{color:var(--dim)}
+.ack input{appearance:none;-webkit-appearance:none;flex:none;width:44px;height:44px;margin:0;border:0;border-radius:0;outline-offset:-6px;cursor:pointer;background:linear-gradient(var(--paper),var(--paper)) center/14px 14px no-repeat,linear-gradient(var(--ink),var(--ink)) center/16px 16px no-repeat}.ack input:checked{background:linear-gradient(var(--ink),var(--ink)) center/16px 16px no-repeat}.ack input:disabled{cursor:default;background:linear-gradient(var(--paper),var(--paper)) center/14px 14px no-repeat,linear-gradient(var(--rule),var(--rule)) center/16px 16px no-repeat}
+.btn.hold{position:relative;overflow:hidden;margin-top:6px;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}.btn.hold span{position:relative}
+.btn.hold:not([disabled]){background:none;color:var(--err);border:1px solid var(--err)}.btn.hold[disabled]{background:none;color:var(--dim);border:1px solid var(--rule);cursor:default}.btn.hold::before{content:"";position:absolute;inset:0;width:0;background:var(--err);opacity:.2}
+@media (prefers-reduced-motion:no-preference){.btn.hold.on::before{width:100%;transition:width 3s linear}}
+/* The burn's log is empty until a burn is tried, and an empty ledger is a stray rule under the button. */
+#blog{margin-top:16px}#blog:empty{display:none}
+/* Above 720 px the disclosure is sized as the rest of the desktop page is: the 44 px boxes are a phone's. */
+@media (min-width:721px){.danger summary{min-width:0;padding:4px 0}.ack{gap:10px;margin:0 0 10px}.ack span{padding-top:0}.ack input{width:16px;height:16px;margin:1px 0 0;outline-offset:2px}}
+/* A burned ward is an empty square, in the grid and on its route alike. On its route the square is a button
+   that shows the drawing for as long as it is held: `burned` reads `hold to reveal` under a pointer, and
+   both where there is no hover. Touch may still scroll from it, which cancels the hold. */
+.gone{width:100%;aspect-ratio:1;box-sizing:border-box;display:flex;align-items:center;justify-content:center;border:1px dashed var(--rule);color:var(--dim);font-size:11.5px;letter-spacing:.08em}.gone .r,.gone img{display:none}
+button.gone{user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}.gone img{pointer-events:none}
+@media (hover:hover){button.gone:hover,button.gone:focus-visible{border-color:var(--ink);color:var(--ink)}.gone:hover .b,.gone:focus-visible .b{display:none}.gone:hover .r,.gone:focus-visible .r{display:inline}}
+@media (hover:none){.gone .r{display:inline}.gone .r::before{content:"·";margin:0 .6em}}
+button.gone.on{border:0}button.gone.on .b,button.gone.on .r{display:none}button.gone.on img{display:block}
+</style>
+</head>
+<body>
+<div class="frame">
+<nav>
+  <a class="lockup" href="#/">
+    <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><rect x="1.5" y="1.5" width="13" height="13"/><circle cx="5.8" cy="9" r="1.2" fill="currentColor" stroke="none"/><circle cx="10.2" cy="9" r="1.2" fill="currentColor" stroke="none"/></svg>
+    <b>THE STATE</b><small>DNZN LABS</small>
+  </a>
+  <div class="navr">
+    <a href="#/" id="nav-g">collection</a>
+    <a href="#/design" id="nav-d">design</a>
+    <a href="#/docs" id="nav-docs">docs</a>
+    <span id="theme" style="position:relative"><button class="pill" id="theme-btn" aria-label="theme"><svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><circle cx="6" cy="6" r="4.4" fill="none" stroke="currentColor" stroke-width="1.3"/><path d="M6 1.6a4.4 4.4 0 0 1 0 8.8Z" fill="currentColor"/></svg></button><div class="menu themes" id="theme-menu" hidden><div data-t="light">light</div><div data-t="dark">dark</div><div data-t="system">system</div></div></span>
+    <span style="position:relative"><button class="pill ink" id="who">connect</button><div class="menu" id="who-menu" hidden><div class="h">wallet</div><section id="wsec"></section><div class="h">network</div><section id="net-menu"></section><div class="h folded">theme</div><section class="themes folded"><div data-t="light">light</div><div data-t="dark">dark</div><div data-t="system">system</div></section></div></span>
+  </div>
+</nav>
+<main id="view"><div class="notice">reading the chain…</div></main>
+<footer><span class="fl">a dnzn labs experiment<span class="fsep" aria-hidden="true"></span><a id="commit" target="_blank" rel="noopener noreferrer" title="the commit this page was built from: its source and build tools, not the addresses filled in"></a></span><span class="fl"><a href="https://eip.tools/eip/8244" target="_blank" rel="noopener noreferrer">ERC-8244</a><span class="fsep" aria-hidden="true"></span><a class="ico" href="https://github.com/dnznlabs/state-collection" target="_blank" rel="noopener noreferrer" aria-label="source on GitHub"><svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8Z"/></svg></a><a class="ico" href="https://dnzn.dev" target="_blank" rel="noopener noreferrer" aria-label="dnzn.dev"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 2h8l2 4H6L8 2z"/><rect x="4" y="6" width="16" height="10" rx="2"/><circle cx="9" cy="11" r="2" fill="currentColor"/><circle cx="15" cy="11" r="2" fill="currentColor"/><path d="M6 16l-2 6h4l1-3h6l1 3h4l-2-6"/></svg></a></span></footer>
+</div>
+
+<script>
+/*@inline render.js@*/
+</script>
+<script>
+/*@inline eth.js@*/
+</script>
+<script>
+/*@inline model.js@*/
+</script>
+<script>
+/*@inline wallet.js@*/
+</script>
+<script>
+/* ============================================================================================
+   State · the dapp. No dependencies; the network is the visitor's EIP-1193 wallet and this page's own
+   endpoint table (ERC-8244). Addresses are substituted by app/build.mjs; a DEV-marked block (stripped
+   by build unless --dev) allows ?rpc=&from= for anvil, and ?cap=&prune=&wrap= to drive Model.logs.
+   ============================================================================================ */
+const W = Ward;
+const K_THEME = Model.storeKey('theme');
+// app, block and renounced (State's renounce tx) feed only the docs page. The build fills every token: addresses and
+// STATE_BLOCK from the deploy logs, and renounced with its own token until a renounce is baked in, which baked() reads as absent.
+// commit is the short git hash this page was built from, and the footer shows it alone: it says which commit's build
+// is live, not whether the UI changed, since the document also carries addresses that are not in the tree. version is
+// filled but not shown; App's own field carries the release.
+const CFG = { state: '__STATE__', renderer: '__WARDRENDERER__', app: '__APP__', block: '__STATE_BLOCK__', renounced: '__RENOUNCED__', chainId: '__CHAIN_ID__', fee: 5000000000000000n, version: '__VERSION__', commit: '__COMMIT__' };
+const CHAINS = { 1: 'mainnet', 11155111: 'sepolia', 31337: 'anvil' };
+/*DEV*/
+const Q = new URLSearchParams(location.search);
+/* A provider that refuses a wide eth_getLogs the way a public endpoint does, so the window shrink in
+   `Model.logs` can be driven in a browser against anvil, which caps nothing: `?cap=200` answers the
+   verbatim -32614 refusal for any range wider than 200 blocks, `&prune=N` also refuses anything
+   below block N, and `&wrap=1` answers the object a wallet substitutes for a body that arrived under
+   an HTTP 413 — the one refusal shape that carries no range and no number. */
+const capped = (p, cap, prune, wrap) => ({
+  request: async ({ method, params }) => {
+    if (method === 'eth_getLogs') {
+      const a = parseInt(params[0].fromBlock, 16), b = parseInt(params[0].toBlock, 16);
+      if (prune && a < prune) throw { code: 4444, message: 'pruned history unavailable' };
+      if (b - a + 1 > cap) {
+        throw wrap
+          ? { code: -32080, message: 'RPC endpoint returned HTTP client error.', data: { httpStatus: 413, cause: null } }
+          : { code: -32614, message: 'eth_getLogs is limited to a ' + cap + ' range' };
+      }
+    }
+    return p.request({ method, params });
+  },
+});
+/*DEV*/
+// COMMIT's shape admits lowercase hex only (app/values.mjs), so the hash is safe in a URL.
+const commitEl = document.getElementById('commit'); commitEl.textContent = CFG.commit; commitEl.href = 'https://github.com/dnznlabs/state-collection/tree/' + CFG.commit;
+
+/* ---- abi ---------------------------------------------------------------------------------- */
+/* The codec is Eth's (eth.js). What stays here is this project's own: State's Invalid(uint8),
+   decoded against the renderer's reason table. */
+const A = {
+  reason(err) {
+    const s = JSON.stringify(err || ''), sel = Eth.sel('Invalid(uint8)'), i = s.indexOf(sel);
+    if (i < 0) return null;
+    const code = parseInt(s.substr(i + 8, 64), 16);
+    return { code, text: W.REASON[code] || 'invalid' };
+  }
+};
+
+/* ---- provider ------------------------------------------------------------------------------ */
+/* The wallet is wallet.js's: discovery, the remembered pick, connect, disconnect and what a chain
+   change does. This page hands it the store and its two redraws and reads its state through the
+   getters. An account change redraws the header and the view, as it always has here. */
+Wallet.init({ store, onAccount: who, onChain: route });
+/* The endpoint this page reads each chain through when the visitor's wallet cannot: one per chain
+   this document is built for, each measured before it was pinned (eth_chainId and eth_blockNumber,
+   2026-11-29). A visitor needs no wallet to view the collection. */
+const PUBLIC_RPC = { 1: 'https://ethereum-rpc.publicnode.com', 11155111: 'https://ethereum-sepolia-rpc.publicnode.com', 31337: 'http://127.0.0.1:8545' };
+/* Every read goes through here. The wallet answers when it is present and on this build's chain; the
+   endpoint answers otherwise, so a wallet on another chain is never asked about this chain's
+   addresses. Decided on every call, because the wallet arrives after the first paint and can
+   connect, switch and disconnect after that; only the endpoint is built once. */
+let PAGEP = null;
+function readProvider() {
+  /*DEV*/
+  /* The override wins over the table: a dev run that the table could silence is not an override. It
+     exists only in a --dev build, so the shipped document has one branch. */
+  if (Q.get('rpc')) {
+    const p = Model.rpcProvider(Q.get('rpc'));
+    return Q.get('cap') ? capped(p, Number(Q.get('cap')), Number(Q.get('prune') || 0), !!Q.get('wrap')) : p;
+  }
+  /*DEV*/
+  const u = PUBLIC_RPC[CFG.chainId];
+  return u ? Model.rpcProvider(u) : null;
+}
+const walletReads = () => !!Wallet.provider() && Wallet.chain() !== null && !wrongChain();
+const pageRead = () => walletReads() ? Wallet.provider() : (PAGEP ||= readProvider());
+const call = async (to, sig, args, types) => Eth.dec(types, await pageRead().request({ method: 'eth_call', params: [{ to, data: Eth.enc(sig, args) }, 'latest'] }));
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+/* The wallet, found. A dev build given `?rpc=` takes its endpoint as the wallet instead: anvil's
+   accounts are unlocked, so the write path can be driven with no extension in the browser. */
+function findWallet() {
+  /*DEV*/
+  if (Q.get('rpc')) return Wallet.adopt(readProvider(), Q.get('from') || null);
+  /*DEV*/
+  return Wallet.discover();
+}
+const num = n => { try { return String(BigInt(n)); } catch (e) { return '—'; } };
+const short = a => a ? String(a).slice(0, 6) + '…' + String(a).slice(-4) : '';
+const cname = id => CHAINS[id] || 'chain ' + num(id);
+const esc = Model.esc;
+const wrongChain = () => Wallet.chain() !== null && String(Wallet.chain()) !== String(CFG.chainId);
+// The one clause both wrong-network refusals read, in the voice of the network menu's own line: the
+// chain this build mints on, then the chain the wallet is on. It tells and asks for nothing; the ask
+// is the network menu's switch row, pressed by the visitor (netSwitch, below).
+const wrongNet = () => 'mints go to ' + cname(CFG.chainId) + ' and this wallet is on ' + cname(Wallet.chain());
+const same = (a, b) => a && b && a.toLowerCase() === b.toLowerCase();
+const ZERO = '0x' + '0'.repeat(40);
+// Every address and tx hash the page prints goes through Model.ext with this base: a link on a chain
+// with an explorer, plain text with the full value in the title elsewhere (anvil).
+const EXPLORER = { 1: 'https://etherscan.io', 11155111: 'https://sepolia.etherscan.io' };
+const XP = EXPLORER[CFG.chainId];
+
+/* ---- collection state ----------------------------------------------------------------------- */
+const S = { admitted: [], tokens: [], census: W.census([], []), loaded: false, error: null };
+async function load() {
+  // Only the counts change; the rest of each wing is W.RULES, which the parity gate pins to wing().
+  // uint16[10] is static, so it decodes as ten inline words.
+  const [counts, [recs, owners, extras]] = await Promise.all([
+    call(CFG.state, 'admitted()', [], Array(10).fill('uint16')),
+    call(CFG.state, 'dump()', [], ['uint256[]', 'address[]', 'uint96[]'])]);
+  S.admitted = counts.map(Number);
+  /* dump() is totalMinted long and zeroes exactly the burned ids, so it is also the burn count: no
+     third call. A burned id keeps its place as { id, burned: true }, with no record, no owner and no
+     tokenURI, so nothing may draw it, ask for its owner or ask for its URI; the tombstone reads its
+     record and extra itself (card()). An id past the end was never minted. */
+  S.census = W.census(recs, S.admitted);
+  S.tokens = recs.map((r, i) => {
+    if (r === 0n) return { id: i + 1, burned: true };
+    const rec = W.record(r), cfg = W.decode(rec.design);
+    return { id: i + 1, rec, cfg, owner: owners[i], extra: W.extra(extras[i]), hand: W.hand(rec.minter, rec.mintIndex, cfg.wing) };
+  });
+  S.loaded = true;
+}
+const admitted = w => S.admitted[w] || 0;
+const cap = w => W.RULES[w].cap;
+const mine = () => S.tokens.filter(t => !t.burned && same(t.owner, Wallet.acc()));
+const live = () => S.tokens.filter(t => !t.burned);
+const no = i => '#' + String(i).padStart(3, '0');
+const img = (cfg, hand, alt) => `<img alt="${esc(alt || 'ward')}" src="data:image/svg+xml,${esc(encodeURIComponent(W.svg(cfg, hand)))}">`;
+const label = c => `${W.WING[c.wing]} · ${W.cells(c.grid) ? W.cells(c.grid) + '-cell leak' : 'no leak'} · ${W.GROUND[c.ground]}`;
+const place = c => c.wing === 6 ? '100 135 1.58' : `${c.x} ${55 + c.yRaw} ${W.fmt(70 + 5 * c.sRaw)}`;
+
+/* ---- header --------------------------------------------------------------------------------- */
+/* ---- names ---------------------------------------------------------------------------------- */
+/* Ported from tools/names-probe.mjs, which is the reference implementation and the oracle for this;
+   it is not re-derived here. GNS and WNS answer the same selectors with the same semantics and differ
+   only by address, so they are one path; ENS is the other.
+
+   This array's order IS the priority order: ENS → WNS → GNS,
+   winner alone, no ambiguity marker. Reordering it changes which name a colliding address shows, so it
+   is a product decision and not a style edit. */
+const NAMES = [
+  { id: 'ens', at: '0x00000000000C2E074eC69A0dFb2997BA6C7d2e1e' },
+  { id: 'wns', at: '0x0000000000696760E15f265e828DB644A0c242EB' },
+  { id: 'gns', at: '0x9D51D507BC7264d4fE8Ad1cf7Fe191933A0a81d6' },
+];
+const NAMED = new Map();                 // lowercased address → name or null; a reconnect costs nothing
+/* EIP-137 namehash, over the renderer's own keccak. */
+function namehash(name) {
+  let node = '0'.repeat(64);
+  if (name) for (const label of name.split('.').reverse()) node = W.keccak(W.hexBytes(node + W.keccak(W.utf8(label))));
+  return '0x' + node;
+}
+/* A reverse record is a claim by whoever set it until the forward record agrees, so every name the pill
+   shows is forward-confirmed. Printing someone else's name is the only failure worse than printing a
+   short address. Both paths return null rather than an unconfirmed name. */
+async function ensName(acc) {
+  const at = NAMES[0].at, node = namehash(acc.slice(2).toLowerCase() + '.addr.reverse');
+  const [res] = await call(at, 'resolver(bytes32)', [node], ['address']);
+  if (res === ZERO) return null;
+  const [name] = await call(res, 'name(bytes32)', [node], ['string']);
+  if (!name) return null;
+  const f = namehash(name);
+  const [fres] = await call(at, 'resolver(bytes32)', [f], ['address']);
+  if (fres === ZERO) return null;        // offchain / CCIP-read names land here by design
+  const [owner] = await call(fres, 'addr(bytes32)', [f], ['address']);
+  return same(owner, acc) ? name : null;
+}
+async function regName(reg, acc) {
+  const [name] = await call(reg.at, 'reverseResolve(address)', [acc], ['string']);
+  if (!name) return null;                // an absent record decodes to ''; an address with no code throws, below
+  const [id] = await call(reg.at, 'computeId(string)', [name], ['uint256']);
+  const [owner] = await call(reg.at, 'resolve(uint256)', [id], ['address']);
+  return same(owner, acc) ? name : null;
+}
+/* call() goes through pageRead(), which only ever reads this build's chain: the wallet answers only
+   when it is on CFG.chainId, and the endpoint is CFG.chainId's. So names resolve on this build's chain,
+   whatever chain the visitor's wallet is on. Only mainnet and Sepolia can answer, and anvil must spend
+   no round trips. A registry absent from a chain returns 0x, which Eth.dec refuses as too short and the
+   catch below reads as no name, so no per-chain table is needed. */
+async function resolveName(acc) {
+  if (Number(CFG.chainId) !== 1 && Number(CFG.chainId) !== 11155111) return null;
+  for (const reg of NAMES) {
+    try { const n = reg.id === 'ens' ? await ensName(acc) : await regName(reg, acc); if (n) return n; } catch (e) {}
+  }
+  return null;
+}
+
+/* The wallet menu is built as nodes, never as markup: a wallet's name is the wallet's own string, so
+   it goes in through `textContent`, and its icon is not rendered at all — an <img> whose src a third
+   party chooses is a request this page does not need to make. The rows are wallet.js's; how they
+   look is this page's. */
+/* One rule for every connect control, the fragment's: connect through the one wallet in use, or open
+   the menu — to choose between several, to disconnect, or to read why there is nothing to connect to. */
+const connectOrMenu = e => { e.stopPropagation(); if (!Wallet.acc() && Wallet.connected()) { Wallet.connect(); return; } toggle(wm); };
+function walletMenu() {
+  ws.textContent = '';
+  for (const r of Wallet.menuRows()) {
+    const el = document.createElement(r.kind === 'link' ? 'a' : 'div');
+    el.textContent = r.text;
+    if (r.kind === 'disconnect') el.dataset.a = 'off';
+    if (r.kind === 'pick') Object.assign(el.dataset, { a: 'pick', rdns: r.rdns });
+    if (r.kind === 'note') el.className = 'k';
+    if (r.kind === 'link') { el.href = r.href; el.target = '_blank'; el.rel = 'noopener'; }
+    ws.appendChild(el);
+  }
+}
+function who() {
+  const ACC = Wallet.acc();
+  const b = document.getElementById('who');
+  b.textContent = ACC ? short(ACC) : 'connect';
+  // The header never waits on the network: the short address paints now and a name replaces it only if
+  // one resolves. The captured account is compared on arrival, or a fast switch paints the previous
+  // account's name over the new one.
+  b.title = ACC || '';
+  if (ACC) {
+    const key = ACC.toLowerCase(), want = ACC;
+    if (NAMED.has(key)) { const n = NAMED.get(key); if (n) b.textContent = n; }
+    else resolveName(want).then(n => {
+      NAMED.set(key, n);
+      if (n && same(Wallet.acc(), want)) { const el = document.getElementById('who'); if (el) el.textContent = n; }
+    });
+  }
+  walletMenu();
+  const CHAIN = Wallet.chain();
+  const built = !String(CFG.chainId).startsWith('__'), wrong = built && wrongChain();
+  nm.innerHTML = (built ? `<div class="k">This collection lives on ${cname(CFG.chainId)}. Mints go through your wallet, so it has to be on the same network; reads go through it when it is, and through this page's own endpoint otherwise.</div>` : '')
+    + `<div class="k">wallet: ${esc(CHAIN ? cname(CHAIN) : 'none')}</div>`
+    // Only for a connected wallet on another chain: with none connected the menu reads as it always has.
+    + (wrong && Wallet.acc() ? `<div class="sw" data-a="switch">switch wallet to ${cname(CFG.chainId)}</div><div class="k" id="netmsg" hidden></div>` : '');
+  // The one anchor carries the wrong-chain signal the network pill did: amber, and the switch row is
+  // one press inside it. The path a visitor on another chain takes is amber anchor, tap, switch row.
+  b.style.borderColor = wrong ? 'var(--amber)' : ''; b.style.color = wrong ? 'var(--amber)' : '';
+  b.title = wrong ? `${ACC ? ACC + ' · ' : ''}wallet on ${cname(CHAIN)}, expected ${CHAINS[CFG.chainId] || CFG.chainId}` : (ACC || '');
+}
+
+/* ---- views ---------------------------------------------------------------------------------- */
+const V = document.getElementById('view');
+
+function gallery() {
+  const ACC = Wallet.acc();
+  // The sink gate's names for built markup: mark the ledger, note the cells, rows the grid or its notice.
+  const mark = W.WING.map((w, i) => Model.ledgerRow(w, `${admitted(i)} admitted`, cap(i) - admitted(i))).join('');
+  // A burned ward keeps its cell, linking to its tombstone; it has no drawing here, because dump()
+  // zeroes its record and the gallery makes no call per ward.
+  const note = S.tokens.map(t => t.burned
+    ? `<a class="cell burnt" href="#/ward/${num(t.id)}"><div class="gone">burned</div><div class="id"><b>${esc(no(t.id))}</b><span>burned</span></div></a>`
+    : `<a class="cell" href="#/ward/${num(t.id)}">` + img(t.cfg, t.hand, 'ward ' + no(t.id)) + `<div class="id"><b>${esc(no(t.id))}</b><span>${esc(W.WING[t.cfg.wing])}</span></div></a>`).join('');
+  const rows = S.tokens.length ? `<div class="grid">${note}</div>`
+    : `<div class="notice" style="margin-top:0">No wards yet. <a href="#/design">Design the first</a>.</div>`;
+  V.innerHTML = `<div class="two side" style="margin-top:40px">
+   <div><div class="eyebrow" style="margin-top:0">${esc(W.headline(S.census))}</div>
+    ${rows}</div>
+   <div><div class="eyebrow" style="margin-top:0">remaining by wing</div><div class="ledger">${mark}</div>
+    <div style="margin-top:24px;font-size:12px"><a href="#/mine">my wards <span style="color:var(--dim)">${esc(ACC ? mine().length : '')}</span></a></div></div>
+  </div>`;
+}
+
+function myWards() {
+  const ACC = Wallet.acc();
+  if (!ACC) { V.innerHTML = `<div class="eyebrow"><a href="#/">state</a> // my wards</div><div class="notice"><button id="c2">Connect a wallet</button> to see the wards it holds.</div>`; document.getElementById('c2').onclick = connectOrMenu; return; }
+  const m = mine();
+  // The sink gate's names for built markup: mark the ledger by wing, note the cells, rows the grid or its notice.
+  const mark = W.WING.map((w, i) => m.some(t => t.cfg.wing === i) ? Model.ledgerRow(w, '', m.filter(t => t.cfg.wing === i).length) : '').join('')
+    || '<div class="row"><div><span style="color:var(--dim)">none yet</span></div><div></div></div>';
+  const note = m.map(t => `<a class="cell" href="#/ward/${num(t.id)}">` + img(t.cfg, t.hand) + `<div class="id"><b>${esc(no(t.id))}</b><span>${esc(W.WING[t.cfg.wing])}</span></div></a>`).join('');
+  const rows = m.length ? `<div class="grid">${note}</div>`
+    : `<div class="notice" style="margin-top:0">No wards held by this wallet. <a href="#/design">Design one</a>.</div>`;
+  V.innerHTML = `<div class="eyebrow"><a href="#/">state</a> // my wards</div>
+  <div class="two side" style="margin-top:12px">
+   <div><div class="eyebrow" style="margin-top:0">${num(m.length)} wards · held by ${Model.ext('address', ACC, short(ACC), XP)}</div>
+    ${rows}</div>
+   <div><div class="eyebrow" style="margin-top:0">by wing</div><div class="ledger">${mark}</div><div style="margin-top:24px;font-size:12px"><a href="#/design">design a ward</a></div></div>
+  </div>`;
+}
+
+async function card(id) {
+  const ACC = Wallet.acc();
+  const t = S.tokens.find(x => x.id === id);
+  if (!t) { V.innerHTML = '<div class="notice">no such ward</div>'; return; }
+  if (t.burned) return tombstone(id);
+  const c = t.cfg, hd = t.hand;
+  const rows = [['wing', W.WING[c.wing]], ['leak', W.cells(c.grid) ? W.cells(c.grid) + ' cells, drawn' : 'none'], ['leak tone', W.TONE[c.tone]], ['placement', place(c)], ['ground', W.GROUND[c.ground]], ['horizon', W.HORIZON[c.horizon]], ['light', W.LIGHT[c.light]]]
+    .map(([k, v]) => `<div class="row"><div><b>${esc(k)}</b></div><div>${esc(v)}</div></div>`).join('');
+  const note = [['pull', `${hd.dir} · ${W.hex6(W.TINTS[hd.tint])}`], ['misregistration', `${hd.mx > 0 ? '+' : ''}${hd.mx}, ${hd.my > 0 ? '+' : ''}${hd.my}`], ['tilt', hd.tilt + '°'], ['texture', W.TEX[hd.tex]], ['watcher', hd.watcher ? 'yes' : 'no'], ['double pull', hd.dbl ? 'yes' : 'no']]
+    .map(([k, v]) => `<div class="row dim"><div><b>${esc(k)}</b></div><div>${esc(v)}</div></div>`).join('');
+  // The sink gate's names for built markup: rows the design ledger, note the hand ledger, mark the drawing.
+  const mark = img(c, hd);
+  // The burn disclosure, on a ward the connected wallet holds and nowhere else.
+  const hold = same(t.owner, ACC) ? burnHTML(t.id) : '';
+  V.innerHTML = `<div class="eyebrow"><a href="#/">state</a> // ward ${esc(no(t.id))}</div>
+  <div class="two"><div class="preview"><div id="cimg">${mark}</div><div class="hand" id="cnote">held by ${Model.ext('address', t.owner, short(t.owner), XP)}${esc(same(t.owner, ACC) ? ' · you' : '')}<br>minted by ${Model.ext('address', t.rec.minter, short(t.rec.minter), XP)}<br>block ${num(t.extra.admittedBlock)}</div></div>
+  <div><h1 style="margin-top:0;font-size:20px">ward ${esc(no(t.id))}</h1><div style="font-size:12px;color:var(--muted);margin-top:-4px;margin-bottom:8px">${esc(label(c))}</div>
+   <div class="eyebrow">design · chosen by the minter</div><div class="ledger">${rows}</div>
+   <div class="eyebrow">hand · salted by the minter's wallet</div><div class="ledger">${note}</div>
+   <div style="margin-top:24px;font-size:12px"><a class="quiet" href="#/design?from=${num(t.id)}">start from this design →</a></div>
+   ${hold}
+  </div></div>`;
+  if (hold) bindBurn(t.id);
+  // swap in the chain's own drawing
+  try {
+    const [uri] = await call(CFG.state, 'tokenURI(uint256)', [id], ['string']);
+    const j = JSON.parse(atob(uri.split(',')[1]));
+    const el = document.getElementById('cimg'); if (el) { el.innerHTML = `<img alt="ward ${esc(no(t.id))}" src="${esc(j.image)}">`; }
+  } catch (e) {}
+}
+
+/* ---- burned wards ------------------------------------------------------------------------------ */
+/* A burned ward's record stays on chain (src/State.sol: nothing deletes it) and so does its extra data,
+   with the burn block in the upper half; ownerOf and tokenURI revert for it. So the tombstone draws the
+   design from record(id) locally and reads the two blocks from extra(id): two calls, this route only,
+   and nothing that would revert. */
+async function tombstone(id) {
+  const route0 = location.hash;
+  let r, e;
+  try {
+    [[r], [e]] = await Promise.all([call(CFG.state, 'record(uint256)', [id], ['uint256']), call(CFG.state, 'extra(uint256)', [id], ['uint96'])]);
+  } catch (err) {
+    if (location.hash === route0) V.innerHTML = `<div class="notice err">could not read burned ward ${esc(no(id))}: ${esc(err.message || err)}</div>`;
+    return;
+  }
+  if (location.hash !== route0) return;
+  const rec = W.record(r), c = W.decode(rec.design), x = W.extra(e);
+  const rows = [['wing', W.WING[c.wing]], ['leak', W.cells(c.grid) ? W.cells(c.grid) + ' cells, drawn' : 'none'], ['leak tone', W.TONE[c.tone]], ['placement', place(c)], ['ground', W.GROUND[c.ground]], ['horizon', W.HORIZON[c.horizon]], ['light', W.LIGHT[c.light]]]
+    .map(([k, v]) => `<div class="row dim"><div><b>${esc(k)}</b></div><div>${esc(v)}</div></div>`).join('');
+  const note = `minted by ${Model.ext('address', rec.minter, short(rec.minter), XP)}<br>admitted in block ${num(x.admittedBlock)}<br>burned in block ${num(x.lastTransferBlock)}`;
+  const mark = '<button class="gone"><span class="b">burned</span><span class="r">hold to reveal</span>' + img(c, W.hand(rec.minter, rec.mintIndex, c.wing), 'burned ward ' + no(id)) + '</button>';
+  V.innerHTML = `<div class="eyebrow"><a href="#/">state</a> // ward ${esc(no(id))} · burned</div>
+  <div class="two"><div class="preview burnt"><div id="cimg">${mark}</div><div class="hand" id="cnote">${note}</div></div>
+  <div><h1 style="margin-top:0;font-size:20px">ward ${esc(no(id))}</h1><div style="font-size:12px;color:var(--muted);margin-top:-4px;margin-bottom:8px">${esc(label(c) + ' · burned, held by nobody')}</div>
+   <div class="eyebrow">design · as it was minted</div><div class="ledger">${rows}</div>
+  </div></div>`;
+  const box = V.querySelector('.gone'), show = () => box.classList.add('on'), hide = () => box.classList.remove('on');
+  const key = k => k.key === 'Enter' || k.key === ' ';
+  box.onpointerdown = k => { if (k.button === 0) show(); };
+  box.onpointerup = box.onpointerleave = box.onpointercancel = box.onblur = hide;
+  box.oncontextmenu = k => k.preventDefault();      // a long press on a phone would open a menu over it
+  box.onkeydown = k => { if (key(k)) { k.preventDefault(); show(); } };
+  box.onkeyup = k => { if (key(k)) hide(); };
+}
+
+/* ---- burn ------------------------------------------------------------------------------------- */
+/* The three statements in a closed danger disclosure, each
+   enabled only once the one above it is checked, and a button that fires only after HOLD_MS of
+   continuous press — pointer or Enter/Space, cancelled by letting go, leaving, a cancelled pointer or
+   blur, with the context menu prevented and the touch callout off in CSS, which is what keeps an iOS
+   long-press from opening a menu instead. A click alone does nothing. Only the ward's own id goes into the statements. */
+const HOLD_MS = 3000;
+const burnAcks = id => [
+  `Burning destroys ward ${no(id)} permanently. Nobody can reverse it, recover it or mint it again — not the collection's owner, not me.`,
+  `Id ${no(id).slice(1)} stays consumed and its place in its wing stays taken. The collection does not refill: burning makes it smaller, it does not free a slot for anyone else.`,
+  `I own ward ${no(id)} and I am burning it. Its record stays readable on chain as a burned ward; what I lose is the ward.`,
+];
+function burnHTML(id) {
+  const rows = burnAcks(id).map((x, i) => `<label class="ack"><input type="checkbox" data-ack="${num(i)}"${esc(i ? ' disabled' : '')}><span>${esc(x)}</span></label>`).join('');
+  return `<details class="danger" id="burn"><summary>burn</summary><p class="help">confirm each statement in turn, then hold the button for three seconds to burn.</p>${rows}<button class="btn hold" id="hold" disabled><span>hold to burn</span></button><div class="ledger" id="blog"></div></details>`;
+}
+/* Under reduced motion the fill does not move (the transition is set only for no-preference), so a
+   press shows the seconds left in the label instead: a filled bar on an irreversible write would read
+   as done while the timer still runs, which would be a defect. */
+function holdToFire(b, fire) {
+  let t = null, tick = null;
+  const span = b.querySelector('span'), text = span.textContent;
+  const reduced = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const hold = () => {
+    if (t || b.disabled) return;
+    b.classList.add('on');
+    if (reduced()) { let left = HOLD_MS / 1000; span.textContent = `${text} · ${left}`; tick = setInterval(() => { left--; span.textContent = `${text} · ${left}`; }, 1000); }
+    t = setTimeout(() => { drop(); fire(); }, HOLD_MS);
+  };
+  const drop = () => { clearTimeout(t); clearInterval(tick); t = tick = null; b.classList.remove('on'); span.textContent = text; };
+  const key = e => e.key === 'Enter' || e.key === ' ';
+  b.onpointerdown = hold;
+  b.onpointerup = b.onpointerleave = b.onpointercancel = drop;
+  b.oncontextmenu = e => e.preventDefault();
+  b.onkeydown = e => { if (key(e)) { e.preventDefault(); if (!e.repeat) hold(); } };
+  b.onkeyup = e => { if (key(e)) drop(); };
+  b.onblur = drop;
+}
+function bindBurn(id) {
+  const box = document.getElementById('burn'), hold = document.getElementById('hold');
+  const acks = [...box.querySelectorAll('input[data-ack]')];
+  // Statement i is enabled once i-1 is checked, and the button once all three are. Checking a
+  // statement enables the next; unchecking one clears every one after it.
+  const arm = () => { acks.forEach((a, j) => { a.disabled = j > 0 && !acks[j - 1].checked; }); hold.disabled = !acks.every(a => a.checked); };
+  box.onchange = e => {
+    const i = Number(e.target.dataset.ack);
+    if (Number.isNaN(i)) return;
+    if (!e.target.checked) acks.forEach((a, j) => { if (j > i) a.checked = false; });
+    arm();
+  };
+  holdToFire(hold, () => burnNow(id, box, arm));
+}
+/* The page's one write path, as the mint uses it: refused on another chain, preflighted, sent, waited
+   for, reported in the disclosure's own log. Nothing is pressable while a burn is in flight. Every way
+   it ends without a burn — refused, rejected in the wallet, reverted — re-arms the disclosure as the
+   visitor left it, so a declined prompt is not a dead control. A burn that lands is read again and the
+   route redrawn as the tombstone; if that read fails, the ward is marked burned here from the receipt,
+   because the one state this page must not reach is a live `hold to burn` on a ward that is gone. */
+async function burnNow(id, box, arm) {
+  const ACC = Wallet.acc(), log = document.getElementById('blog'), hold = document.getElementById('hold');
+  const line = (k, v, s, cls) => { log.innerHTML += Model.ledgerRow(k, v, s, cls); };
+  const notSent = (why, verdict) => { line('burn', why, verdict || 'not sent', 'err'); arm(); };
+  box.querySelectorAll('input').forEach(a => { a.disabled = true; }); hold.disabled = true;
+  if (wrongChain()) return notSent(wrongNet());
+  const tx = { from: ACC, to: CFG.state, data: Eth.enc('burn(uint256)', [id]) };
+  try { await pageRead().request({ method: 'eth_call', params: [tx, 'latest'] }); }
+  catch (e) { return notSent(Model.errText(e) || 'the chain refuses this burn'); }
+  let hash;
+  try { hash = await Wallet.send(tx); }
+  catch (e) { return notSent(e.message || 'rejected'); }
+  line('burn', { text: `ward ${no(id)} · `, kind: 'tx', value: hash, label: short(hash), explorer: XP }, 'sent');
+  // A deadline, not a failure, as the mint's: a burn that has not landed may still land, so the page
+  // waits again only when asked, and never offers a second burn meanwhile.
+  let rc = await waitReceipt(hash, POLL_MS);
+  while (!rc) {
+    line('wait', { text: `no receipt after ${POLL_MS / 1000}s · ` + (POLL_ERR ? `last poll errored: ${POLL_ERR.message || POLL_ERR} · ` : ''), kind: 'tx', value: hash, label: short(hash), explorer: XP }, 'pending');
+    const kw = document.createElement('button'); kw.className = 'btn sec'; kw.textContent = 'keep waiting'; log.after(kw);
+    await new Promise(r => { kw.onclick = r; });
+    kw.remove();
+    rc = await waitReceipt(hash, POLL_MS);
+  }
+  if (rc.status !== '0x1') return notSent(`reverted in block ${parseInt(rc.blockNumber, 16)}`, 'reverted');
+  try { await load(); }
+  catch (e) {
+    const t = S.tokens.find(x => x.id === id);
+    if (t && !t.burned) { Object.keys(t).forEach(k => { if (k !== 'id') delete t[k]; }); t.burned = true; if (!S.census.burned.includes(id)) S.census.burned.push(id); }
+  }
+  // A visitor who has left stays where they are, and their view is not redrawn: on #/mint, route() would
+  // run the mint again. The ward reads as burned the next time anything draws it.
+  if (location.hash === '#/ward/' + id) route();
+}
+
+/* ---- designer ------------------------------------------------------------------------------- */
+let D = null, FROM = null, IDX = 0, painting = null, vTimer = null;
+const rnd = a => a[Math.floor(Math.random() * a.length)], rr = (a, b) => a + Math.floor(Math.random() * (b - a + 1));
+const fresh = () => ({ wing: 0, grid: 0x33, x: 100, yRaw: 35, sRaw: 6, ground: 0, horizon: 0, light: 0, tone: 0 });
+function rule(w) { const r = W.RULES[w]; return { minS: r.minS || 0, maxS: r.maxS || 0, needsLight: !!r.needsLight, fixed: !!r.fixed }; }
+function fix(c) {
+  const r = rule(c.wing);
+  c.x = Math.max(30, Math.min(170, Math.round(c.x))); c.yRaw = Math.max(0, Math.min(95, Math.round(c.yRaw))); c.sRaw = Math.max(0, Math.min(26, Math.round(c.sRaw)));
+  if (r.minS && c.sRaw < r.minS) c.sRaw = r.minS; if (r.maxS && c.sRaw > r.maxS) c.sRaw = r.maxS;
+  if (r.needsLight && c.light === 0) c.light = 3;
+  if (r.fixed) { c.x = W.SUNKEN.x; c.yRaw = W.SUNKEN.yRaw; c.sRaw = W.SUNKEN.sRaw; c.horizon = 0; }
+}
+function randomize() {
+  const open = W.WING.map((_, i) => i).filter(i => cap(i) - admitted(i) > 0), wing = open.length ? rnd(open) : 0, r = rule(wing);
+  let grid = 0; const k = 2 + Math.floor(Math.random() * 7);
+  for (let i = 0; i < k; i++) grid |= 1 << ((1 + Math.floor(Math.random() * 5)) * 4 + Math.floor(Math.random() * 4));
+  D = { wing, grid: Math.random() < .15 ? 0 : grid, x: rr(60, 140), yRaw: rr(20, 65), sRaw: rr(r.minS || 0, r.maxS || 26), ground: rr(0, 9), horizon: rr(0, 2), light: rr(0, 3), tone: rr(0, 5) };
+  fix(D);
+}
+const setBit = (g, i, v) => v ? (g | (1 << i)) : (g & ~(1 << i));
+function paint() {
+  const ACC = Wallet.acc();
+  const hd = W.hand(ACC || '0x0000000000000000000000000000000000000000', IDX, D.wing);
+  const pv = document.getElementById('pv'); if (!pv) return;
+  pv.querySelector('.svgwrap').innerHTML = W.svg(D, hd);
+  pv.querySelector('.hand').innerHTML = ACC
+    ? `hand · pulls ${esc(hd.dir)} ${esc(W.hex6(W.TINTS[hd.tint]))} · ${esc((hd.mx > 0 ? '+' : '') + hd.mx + ',' + (hd.my > 0 ? '+' : '') + hd.my)} · tilt ${num(hd.tilt)}° · ${esc(W.TEX[hd.tex] + (hd.watcher ? ' · watcher' : '') + (hd.dbl ? ' · double pull' : ''))}<br>salt ${esc(hd.salt)} · ${Model.ext('address', ACC, short(ACC), XP)}`
+    : `hand · shown for the zero address. <button id="c3">connect</button> to see yours`;
+  const c3 = document.getElementById('c3'); if (c3) c3.onclick = connectOrMenu;
+  const pl = document.getElementById('pl'); if (pl) pl.textContent = place(D);
+  bindDrag(); validateSoon();
+}
+const mintTx = cfg => ({ from: Wallet.acc(), to: CFG.state, data: Eth.enc('mint(uint64)', [W.encode(cfg)]), value: '0x' + CFG.fee.toString(16) });
+function validateSoon() { clearTimeout(vTimer); vTimer = setTimeout(checkMint, 250); }
+/* Asks the chain for the mint itself, as a call, and paints the button with the answer: the contract's own
+   refusals. The fee is compared with the balance first, because nodes word that refusal differently and one
+   may not check it at all. It runs before the button is live and again at the press, because a wing can fill
+   while a design sits on screen. True only for the design and account still on screen: an answer about an
+   earlier one is dropped and the question asked again. */
+async function checkMint() {
+  const m = document.getElementById('mint'), msg = document.getElementById('vmsg'); if (!m || !D) return false;
+  const say = why => { m.disabled = !!why; m.className = why ? 'btn off' : 'btn'; msg.textContent = why; return !why; };
+  // Before the call, not after it: on another chain pageRead() is this page's own endpoint, so it would
+  // be asked about a mint the wallet would send to another chain, pass, and enable the button. The message
+  // is written here rather than returned silently so a wallet that never switches is not left reading
+  // "checking…"; a switch reloads the page.
+  if (wrongChain()) return say(wrongNet() + ' · switch networks to mint');
+  const tx = mintTx(D);
+  const stale = () => { const now = D && mintTx(D); return !m.isConnected || !now || now.data !== tx.data || now.from !== tx.from; };
+  const again = () => { if (m.isConnected) validateSoon(); return false; };
+  try {
+    const held = BigInt(await pageRead().request({ method: 'eth_getBalance', params: [tx.from, 'latest'] }));
+    if (stale()) return again();
+    if (held < CFG.fee) return say('this wallet holds less than the Ξ 0.005 fee');
+    await pageRead().request({ method: 'eth_call', params: [tx, 'latest'] });
+  } catch (e) {
+    if (stale()) return again();
+    const r = A.reason(e);
+    return say(r ? r.text : 'could not check this mint: ' + (Model.errText(e) || 'no answer'));
+  }
+  return stale() ? again() : say('');
+}
+// Bound to the wrapper, not the <svg>: paint() replaces the svg on every move, which would drop the
+// pointer capture and the drag with it. The drag state lives outside for the same reason.
+let drag = null;
+function bindDrag() {
+  const wrap = document.querySelector('#pv .svgwrap'); if (!wrap) return;
+  const fixed = rule(D.wing).fixed;
+  wrap.style.cursor = fixed ? '' : drag ? 'grabbing' : 'grab'; wrap.style.touchAction = fixed ? '' : 'none';
+  if (fixed) { wrap.onpointerdown = wrap.onpointermove = wrap.onpointerup = wrap.onpointercancel = wrap.onwheel = null; return; }
+  wrap.onpointerdown = e => { drag = { x: e.clientX, y: e.clientY, dx: D.x, dy: D.yRaw }; wrap.setPointerCapture(e.pointerId); wrap.style.cursor = 'grabbing'; };
+  wrap.onpointermove = e => { if (!drag) return; const k = 200 / wrap.getBoundingClientRect().width; D.x = drag.dx + (e.clientX - drag.x) * k; D.yRaw = drag.dy + (e.clientY - drag.y) * k; fix(D); paint(); };
+  wrap.onpointerup = wrap.onpointercancel = () => { if (!drag) return; drag = null; designer(FROM); };
+  wrap.onwheel = e => { e.preventDefault(); D.sRaw += e.deltaY > 0 ? -1 : 1; fix(D); paint(); const r = document.getElementById('sc'); if (r) r.value = D.sRaw; };
+}
+async function designer(from) {
+  const ACC = Wallet.acc();
+  FROM = from;
+  if (from && !D) { const t = live().find(x => x.id === from); if (t) D = { ...t.cfg }; }
+  if (!D) D = fresh();
+  fix(D);
+  if (ACC) { try { const [n] = await call(CFG.state, 'mintCount(address)', [ACC], ['uint8']); IDX = Number(n); } catch (e) { IDX = 0; } }
+  const r = rule(D.wing), left = cap(D.wing) - admitted(D.wing);
+  const allow = (k, v) => { if (k === 'light' && r.needsLight) return v !== 0; if (k === 'horizon' && r.fixed) return v === 0; return true; };
+  const pick = (k, title, names) => { const rows = names.map((v, i) => allow(k, i) ? `<button data-k="${esc(k)}" data-v="${num(i)}" class="${esc(D[k] === i ? 'on' : '')}">${esc(v)}</button>` : `<button class="no" title="not allowed with current picks">${esc(v)}</button>`).join(''); return `<div class="tl">${esc(title)}</div><div class="picks">${rows}</div>`; };
+  const wingPick = '<div class="tl">wing</div><div class="picks">' + W.WING.map((v, i) => cap(i) - admitted(i) > 0 || D.wing === i ? `<button data-k="wing" data-v="${num(i)}" class="${esc(D.wing === i ? 'on' : '')}">${esc(v)}</button>` : `<button class="no" title="wing full">${esc(v)}</button>`).join('') + '</div>';
+  const grid = '<div class="tl">leak · draw it, mirrored</div><div class="gridpad" id="gp">' + [...Array(49)].map((_, i) => { const rw = Math.floor(i / 7), col = i % 7, src = col < 4 ? col : 6 - col, on = (D.grid >> (rw * 4 + src)) & 1; return `<span data-r="${num(rw)}" data-c="${num(col)}" class="${esc((on ? 'on' : '') + (col === 3 ? ' m' : ''))}"></span>`; }).join('')
+    + '</div><div class="picks">' + ['pair', 'single', 'seam', 'cross', 'clear'].map(p => `<button data-p="${esc(p)}">${esc(p)}</button>`).join('') + '</div>';
+  const scale = `<div class="tl">placement · drag the ward, scroll or slide for scale</div><input type="range" id="sc" min="0" max="26" step="1" value="${num(D.sRaw)}"${esc(r.fixed ? ' disabled' : '')}><div style="font-size:11.5px;color:var(--dim)" id="pl">${esc(place(D))}</div>`;
+  const src = from ? `<div class="eyebrow amber" style="margin-top:0">from ward ${esc(no(from))} · same design, your hand</div>` : '';
+  // Wing plus placement, not the whole design word. Full-word equality included the 28-bit drawn leak
+  // grid, so any drawn leak made this zero and the row read "none yet" forever. Two wards in the same
+  // wing at the same place and scale visibly crowd each other, which is the fact a minter wants.
+  const n = live().filter(t => t.cfg.wing === D.wing && t.cfg.x === D.x && t.cfg.yRaw === D.yRaw && t.cfg.sRaw === D.sRaw).length;
+  const wingLeft = `${admitted(D.wing)} of ${cap(D.wing)} admitted`;
+  // The sink gate's three names for built markup, grouped in page order: rows the controls column (the
+  // "from" line, randomize and the seven pickers), mark the two ledger rows, note the mint control.
+  const rows = src + '<div style="display:flex;justify-content:flex-end"><button class="btn sec" id="rand" style="padding:7px 14px;font-size:12px">randomize</button></div>\n   '
+    + wingPick + grid + pick('tone', 'leak tone', W.TONE) + scale + pick('ground', 'ground', W.GROUND) + pick('horizon', 'horizon', W.HORIZON) + pick('light', 'light', W.LIGHT);
+  const mark = Model.ledgerRow(W.WING[D.wing] + ' wing', wingLeft, left) + Model.ledgerRow(r.fixed ? 'in this wing' : 'this wing and placement', r.fixed ? 'placement is fixed in this wing' : (n === 0 ? 'none yet · yours would be the first here' : n + ' here · yours would differ by leak, tone, ground, light and hand'), n);
+  const note = ACC ? `<button class="btn off" id="mint" disabled>mint · Ξ 0.005</button><span id="vmsg" style="font:12px var(--sans);color:var(--muted)">checking…</span>` : `<button class="btn" id="c4">connect to mint</button>`;
+  V.innerHTML = `<div class="eyebrow"><a href="#/">state</a> // design</div>
+  <div class="two"><div class="preview" id="pv"><div class="svgwrap"></div><div class="hand"></div></div>
+  <div>${rows}
+   <div class="ledger" style="margin-top:24px">${mark}</div>
+   <div style="margin-top:24px;display:flex;gap:16px;align-items:center;flex-wrap:wrap">${note}</div>
+  </div></div>`;
+  paint();
+  V.querySelectorAll('.picks button[data-k]').forEach(b => b.onclick = () => { D[b.dataset.k] = +b.dataset.v; fix(D); designer(from); });
+  V.querySelectorAll('.picks button[data-p]').forEach(b => b.onclick = () => { D.grid = { pair: 0x6000, single: 0x8000, seam: 0xf000, cross: 0x88e880, clear: 0 }[b.dataset.p]; designer(from); });
+  const gp = document.getElementById('gp'), set = (rw, col, v) => { const src = col < 4 ? col : 6 - col; D.grid = setBit(D.grid, rw * 4 + src, v); };
+  const repaint = () => { gp.querySelectorAll('span').forEach(s => { const rw = +s.dataset.r, col = +s.dataset.c, src = col < 4 ? col : 6 - col; s.classList.toggle('on', !!((D.grid >> (rw * 4 + src)) & 1)); }); paint(); };
+  gp.onpointerdown = e => { const t = e.target; if (t.dataset.r == null) return; painting = ((D.grid >> (+t.dataset.r * 4 + (+t.dataset.c < 4 ? +t.dataset.c : 6 - +t.dataset.c))) & 1) ? 0 : 1; set(+t.dataset.r, +t.dataset.c, painting); gp.setPointerCapture(e.pointerId); repaint(); };
+  gp.onpointermove = e => { if (painting == null) return; const el = document.elementFromPoint(e.clientX, e.clientY); if (el && el.dataset.r != null) { set(+el.dataset.r, +el.dataset.c, painting); repaint(); } };
+  gp.onpointerup = gp.onpointercancel = () => { painting = null; designer(from); };
+  const sc = document.getElementById('sc'); if (sc) { sc.oninput = () => { D.sRaw = +sc.value; fix(D); paint(); }; sc.onchange = () => designer(from); }
+  document.getElementById('rand').onclick = () => { randomize(); designer(null); };
+  const c4 = document.getElementById('c4'); if (c4) c4.onclick = connectOrMenu;
+  const m = document.getElementById('mint'); if (m) m.onclick = async () => {
+    m.disabled = true; m.className = 'btn off'; document.getElementById('vmsg').textContent = 'checking…';
+    if (await checkMint()) { PENDING = { cfg: { ...D }, idx: IDX }; location.hash = '#/mint'; }
+  };
+}
+
+/* ---- minting -------------------------------------------------------------------------------- */
+let PENDING = null;
+// About ten blocks: long enough that a normally-priced mint is never cut off, short enough that a
+// stuck page stops claiming it is still watching. The keep-waiting button makes it cheap to be wrong.
+// A dev build takes a shorter one from `?poll=<ms>`, so the keep-waiting press can be driven in a browser.
+const POLL_MS = /*DEV*/ Number(Q.get('poll')) || /*DEV*/ 120000;
+// The last poll error, remembered so a timeout can tell a dead RPC from a slow block. The old loop
+// swallowed every error and spun forever, which looked identical to waiting.
+let POLL_ERR = null;
+async function waitReceipt(hash, ms) {
+  POLL_ERR = null;
+  const end = Date.now() + ms;
+  while (Date.now() < end) {
+    try { const rc = await pageRead().request({ method: 'eth_getTransactionReceipt', params: [hash] }); if (rc) return rc; POLL_ERR = null; } catch (e) { POLL_ERR = e; }
+    await sleep(1500);
+  }
+  return null;
+}
+async function minting() {
+  const ACC = Wallet.acc();
+  if (!PENDING || !ACC) { location.hash = '#/design'; return; }
+  const { cfg, idx } = PENDING; PENDING = null;
+  const hd = W.hand(ACC, idx, cfg.wing), L = W.layers(cfg, hd), names = L.filter(l => !['open', 'close', 'head'].includes(l.n)).map(l => l.n);
+  const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  // The sink gate's names for built markup: mark the staged drawing, note the first ledger row.
+  const mintSub = { text: `${W.WING[cfg.wing]} wing · Ξ 0.005 · from `, kind: 'address', value: ACC, label: short(ACC), explorer: XP };
+  const mark = W.staged(cfg, hd), note = Model.ledgerRow('mint', mintSub, '…');
+  V.innerHTML = `<div class="eyebrow"><a href="#/">state</a> // design // minting</div>
+  <div class="two"><div class="preview"><div class="svgwrap" id="stage">${mark}</div><div class="hand" id="steps" style="font:12px var(--mono);color:var(--dim)"></div></div>
+  <div><div class="eyebrow amber" style="margin-top:0" id="st">confirm in your wallet</div>
+   <div class="ledger" id="log">${note}</div>
+   <div id="done" style="margin-top:24px" hidden></div>
+  </div></div>`;
+  const stage = document.getElementById('stage'), steps = document.getElementById('steps'), log = document.getElementById('log'), st = document.getElementById('st');
+  let shown = 0;
+  const reveal = upTo => { for (; shown < upTo && shown < names.length; shown++) { const g = stage.querySelector(`.L[data-i="${shown}"]`); if (g) { g.style.transition = reduced ? '' : 'opacity 250ms ease'; g.style.opacity = 1; } } steps.innerHTML = names.map((n, j) => `<span style="${esc(j < shown ? 'color:var(--ink)' : '')}">${esc(n)}</span>`).join(' · '); };
+  const figureAt = names.indexOf('figure') + 1;
+  if (reduced) reveal(names.length); else reveal(0);
+  let hash;
+  // Again here, because the wallet may have switched chains since the design view decided the
+  // button. Our deploys are nonce-derived, so on another chain this address holds nothing or a
+  // different deployment of ours: the fee buys no ward here. The catch path's shape, reused.
+  if (wrongChain()) {
+    st.textContent = 'not sent · ' + wrongNet(); st.style.color = 'var(--err)';
+    log.innerHTML = Model.ledgerRow('mint', wrongNet(), 'failed', 'err');
+    document.getElementById('done').hidden = false; document.getElementById('done').innerHTML = `<a class="btn sec" href="#/design">back to the design</a>`;
+    return;
+  }
+  try {
+    hash = await Wallet.send(mintTx(cfg));
+  } catch (e) {
+    const r = A.reason(e);
+    st.textContent = 'not sent'; st.style.color = 'var(--err)';
+    log.innerHTML = Model.ledgerRow('mint', r ? r.text : (Model.errText(e) || 'rejected'), 'failed', 'err');
+    document.getElementById('done').hidden = false; document.getElementById('done').innerHTML = `<a class="btn sec" href="#/design">back to the design</a>`;
+    return;
+  }
+  st.textContent = 'sent · waiting for the block';
+  log.innerHTML = Model.ledgerRow('mint', { text: `${W.WING[cfg.wing]} wing · Ξ 0.005 · `, kind: 'tx', value: hash, label: short(hash), explorer: XP }, 'sent');
+  // draw up to the figure while the block is found
+  (async () => { for (let i = 1; i <= figureAt && !reduced; i++) { reveal(i); await sleep(380); } })();
+  // A deadline, not a failure: a timed-out mint may still land, so nothing here says it did not. Saying
+  // "failed" would invite a second mint for a second 0.005 ETH.
+  let rc = await waitReceipt(hash, POLL_MS);
+  while (!rc) {
+    st.textContent = 'still pending'; st.style.color = 'var(--amber)';
+    // The link is last: Model.ledgerRow puts text only before it.
+    const text = `no receipt after ${POLL_MS / 1000}s · ` + (POLL_ERR ? `last poll errored: ${POLL_ERR.message || POLL_ERR} · ` : '');
+    log.innerHTML += Model.ledgerRow('wait', { text, kind: 'tx', value: hash, label: short(hash), explorer: XP }, 'pending');
+    const done = document.getElementById('done');
+    done.hidden = false;
+    done.innerHTML = `<button class="btn" id="kw">keep waiting</button> <a class="btn sec" href="#/design">back to the design</a>`;
+    await new Promise(r => { document.getElementById('kw').onclick = r; });
+    done.hidden = true; done.innerHTML = '';
+    st.textContent = 'sent · waiting for the block'; st.style.color = '';
+    rc = await waitReceipt(hash, POLL_MS);
+  }
+  if (rc.status !== '0x1') { st.textContent = 'reverted'; st.style.color = 'var(--err)'; log.innerHTML += Model.ledgerRow('block', parseInt(rc.blockNumber, 16), 'reverted', 'err'); document.getElementById('done').hidden = false; document.getElementById('done').innerHTML = `<a class="btn sec" href="#/design">back to the design</a>`; return; }
+  const topic = '0x' + W.keccak(W.utf8('Admitted(uint256,address,uint64,uint8)'));
+  const ev = (rc.logs || []).find(l => l.topics && l.topics[0] === topic), id = ev ? parseInt(ev.topics[1], 16) : null;
+  st.textContent = `in block ${parseInt(rc.blockNumber, 16)} · drawing`;
+  log.innerHTML += Model.ledgerRow('block', `${parseInt(rc.blockNumber, 16)} · 1 confirmation`, 'ok');
+  for (let i = shown + 1; i <= names.length; i++) { reveal(i); if (!reduced) await sleep(380); }
+  // the chain's own drawing replaces the local one
+  try { const [svg] = await call(CFG.renderer, 'preview(uint64,address,uint8)', [W.encode(cfg), ACC, idx], ['string']); stage.innerHTML = svg; } catch (e) {}
+  try { await load(); } catch (e) {}
+  st.textContent = 'admitted'; st.style.color = 'var(--ink)';
+  log.innerHTML += Model.ledgerRow(id ? `ward ${no(id)}` : 'ward', `${cap(cfg.wing) - admitted(cfg.wing)} left in the ${W.WING[cfg.wing]} wing`, 'admitted');
+  D = null;
+  const done = document.getElementById('done'); done.hidden = false; done.innerHTML = id ? `<a class="btn" href="#/ward/${num(id)}">open ward ${esc(no(id))}</a>` : `<a class="btn" href="#/">collection</a>`;
+}
+
+/* ---- docs ----------------------------------------------------------------------------------- */
+const baked = v => !!v && !String(v).startsWith('__');
+// Only on the collection's own chain, which is the only one pageRead() reads: the same address on another
+// network is another contract, or none.
+const canRead = () => !!pageRead();
+const soft = p => p.then(v => v, () => undefined);
+// There is at most one renounce per contract, so one filter finds it. Some RPCs cap the range eth_getLogs
+// may span: Model.logs walks back from the head in windows that shrink to fit, and a walk that stops short
+// of the deploy block or is refused outright just leaves the link off. It needs the head as a number.
+async function renounceTx(addr) {
+  const topic = '0x' + W.keccak(W.utf8('OwnershipTransferred(address,address)'));
+  const head = Number(BigInt(await pageRead().request({ method: 'eth_blockNumber' })));
+  const r = await Model.logs(pageRead(), { address: addr, topics: [topic, null, '0x' + '0'.repeat(64)] }, baked(CFG.block) ? Number(CFG.block) : 0, head);
+  return r.logs.length ? r.logs[0].transactionHash : undefined;
+}
+// Read once per load. Every value fails on its own, so a missing one degrades its cell, never the page.
+let LIVE = null;
+function readLive() {
+  if (LIVE) return LIVE;
+  const one = (to, sig, t) => baked(to) ? soft(call(to, sig, [], [t]).then(r => r[0])) : undefined;
+  return LIVE = (async () => {
+    const [so, rl, pl, payee, rend, ao, al] = await Promise.all([one(CFG.state, 'owner()', 'address'), one(CFG.state, 'rendererLocked()', 'bool'), one(CFG.state, 'payeeLocked()', 'bool'),
+      one(CFG.state, 'payee()', 'address'), one(CFG.state, 'renderer()', 'address'), one(CFG.app, 'owner()', 'address'), one(CFG.app, 'locked()', 'bool')]);
+    const L = { state: { owner: so, rendererLocked: rl, payeeLocked: pl, payee, renderer: rend }, app: { owner: ao, locked: al } };
+    await Promise.all([['state', CFG.state], ['app', CFG.app]].map(async ([k, a]) => { if (L[k].owner === ZERO) L[k].renounce = await soft(renounceTx(a)); }));
+    return L;
+  })();
+}
+const owned = (o, tx) => o === ZERO || (!o && tx) ? (tx ? '<i>' + Model.ext('tx', tx, 'renounced', XP) + '</i>' : '<i>renounced</i>') : o ? Model.ext('address', o, short(o), XP) : '<span style="color:var(--dim)">—</span>';
+const gate = (flag, o) => flag ? 'locked' : o === ZERO ? 'frozen' : flag === false ? 'open' : '—';
+function contracts(L) {
+  const s = (L && L.state) || {}, a = (L && L.app) || {}, rend = s.renderer || CFG.renderer;
+  const addr = v => baked(v) ? Model.ext('address', v, short(v), XP) : '<span style="color:var(--dim)">—</span>';
+  // The owner cell arrives as data, { owner, tx } or 'none', so no markup travels through a parameter.
+  // 'none' is a contract with no owner by design; owned()'s dash is an owner nothing read.
+  const row = (name, sub, v, who, can) => {
+    const note = addr(v), mark = who === 'none' ? '<i>none</i>' : owned(who.owner, who.tx);
+    return `<tr><td><b>${esc(name)}</b><div class="sub">${esc(sub)}</div></td><td>${note}</td><td>${mark}</td><td>${esc(can)}</td></tr>`;
+  };
+  const src = !L ? (canRead() ? 'reading the chain…' : 'addresses as published · nothing to read the chain through') : 'read from the chain when this page loaded';
+  const stateCan = `renderer ${gate(s.rendererLocked, s.owner)} · payee ${gate(s.payeeLocked, s.owner)}`, appCan = `page ${gate(a.locked, a.owner)}`;
+  // The sink gate's names for built markup: rows the three contract rows, note the payee line.
+  const rows = row('State', 'ERC-721 · the token', CFG.state, { owner: s.owner, tx: s.renounce || (baked(CFG.renounced) ? CFG.renounced : undefined) }, stateCan)
+    + '\n   ' + row('WardRenderer', 'the art' + (s.renderer && baked(CFG.renderer) && !same(s.renderer, CFG.renderer) ? ' · replaced since this page was stored' : ''), rend, 'none', 'nothing')
+    + '\n   ' + row('App', 'ERC-8244 · this page', CFG.app, { owner: a.owner, tx: a.renounce }, appCan);
+  const note = s.payee ? ' · mint proceeds go to the payee, ' + Model.ext('address', s.payee, short(s.payee), XP) : '';
+  return `<div class="scroll"><table class="dtab"><tr><th>contract</th><th>address</th><th>owner</th><th>can change</th></tr>
+   ${rows}
+  </table></div><div style="font-size:11px;color:var(--dim);margin:-6px 0 14px">${esc(src)}${note}</div>`;
+}
+function docs() {
+  const full = (v, ph) => baked(v) ? Model.ext('address', v, v, XP) : `&lt;${esc(ph)}&gt;`;
+  const app = full(CFG.app, 'app'), st = full(CFG.state, 'state'), rd = full(CFG.renderer, 'renderer');
+  // Text only: every cell and header is escaped here, so no caller can pass markup through a cell.
+  const tab = (head, cells) => '<div class="scroll"><table class="dtab"><tr>' + head.map(h => '<th>' + esc(h) + '</th>').join('') + '</tr>'
+    + cells.map(r => '<tr>' + r.map((c, i) => (i ? '<td class="w">' : '<td>') + esc(c) + '</td>').join('') + '</tr>').join('') + '</table></div>';
+  const rules = { 4: 'scale ≥ 1.50', 5: 'scale ≥ 1.50', 6: 'placed for you', 7: 'needs a light', 9: 'scale ≤ 1.20' };
+  const toc = [['d-chain', 'on-chain'], ['d-contracts', 'contracts'], ['d-owner', 'ownership'], ['d-render', 'the renderer'], ['d-mint', 'minting'], ['d-verify', 'verify it yourself']];
+  // Written out, not built by tab(): its cells carry <code> markup, and tab() takes text only.
+  const owners = `<div class="scroll"><table class="dtab"><tr><th>contract</th><th>owner can</th><th>until</th></tr>
+<tr><td>State</td><td class="w"><code>setRenderer</code> — point the token at a new renderer. Changes how every ward is drawn, not what was minted; marketplaces are told to refresh (EIP-4906).</td><td class="w"><code>lockRenderer()</code></td></tr>
+<tr><td>State</td><td class="w"><code>setContractURI</code> — the collection-level metadata marketplaces show.</td><td class="w"><code>lockRenderer()</code>, which freezes it too</td></tr>
+<tr><td>State</td><td class="w"><code>setPayee</code> — where mint proceeds are sent.</td><td class="w"><code>lockPayee()</code></td></tr>
+<tr><td>App</td><td class="w"><code>setChunks</code>, <code>setVersion</code> — replace this page.</td><td class="w"><code>lock()</code></td></tr>
+<tr><td>WardRenderer</td><td class="w">nothing — it has no owner and no state</td><td class="w">—</td></tr></table></div>`;
+  const tocButtons = toc.map(([id, t]) => `<button data-go="${esc(id)}">${esc(t)}</button>`).join('');
+  const web3 = baked(CFG.app) ? `: <code>web3://${esc(CFG.app)}${esc(baked(CFG.chainId) ? ':' + CFG.chainId : '')}/</code>` : '';
+  // Split rather than grouped: fifteen built pieces across the page's sections, more than the sink
+  // gate's three names can hold in order. Every literal here is constant; every piece is a builder's.
+  V.innerHTML = [`<div class="docgrid"><div><div class="eyebrow"><a href="#/">state</a> // docs</div>
+  <h1 style="margin-top:0">The State Collection</h1></div>
+  <div class="toc"><div class="eyebrow">sections</div>`, tocButtons, `</div>
+  <div class="doc">
+
+  <h2 id="d-chain">Everything is on-chain</h2>
+  <p>There is no backend, no IPFS and no image host behind this collection. Three contracts hold all of it, plus the small storage contracts that hold this page's bytes, and the page talks to nothing but your wallet and one public Ethereum endpoint.</p>
+  <p><b>The token</b> is State, symbol WARD, an ERC-721. Each ward's record is a single storage slot: the design the minter chose, the minter's address and which of their mints it was.</p>
+  <p><b>The art</b> is WardRenderer, written in pure Solidity. A ward's metadata comes back with its SVG inside, computed from the stored record every time it is read. No image is stored anywhere; the chain draws it on request.</p>
+  <p><b>This page</b> is App. Under ERC-8244 it returns the whole document, which is stored gzipped on chain and inflated in your browser by a few lines of script. It also answers ERC-5219 requests, so it opens at a web3:// address`, web3, `.</p>
+  <p><b>No dependencies.</b> No library, font or CDN is fetched. Every read goes through your wallet when it is on this network, and through a public Ethereum endpoint otherwise, so the collection is live with or without a wallet.</p>
+
+  <h2 id="d-contracts">Contracts</h2>
+  <div id="dcon">`, contracts(null), `</div>
+
+  <h2 id="d-owner">Ownership</h2>
+  <p>None of the contracts sits behind a proxy, so no contract's code can be upgraded. What an owner can do is limited to the switches below, each of which has its own one-way lock.</p>
+  `, owners, `
+  <p><b>No one, owner included, can</b> change the fee, the supply or a wing's cap, alter or delete a minted ward's record, mint without paying, or move or burn a ward without its holder's approval. <code>withdraw()</code> is open to anyone and pays only the payee.</p>
+  <h3>Renouncing</h3>
+  <p><code>renounceOwnership()</code> sets the owner to the zero address, after which every owner-only function is dead for good: whatever is still open at that moment stays exactly as it is. Ownership is there so a mistake in the art, the metadata or this page can be fixed after launch; each lock, and renouncing, ends that for good.</p>
+  <p>In the contracts table, <i>open</i> means the owner can still change it, <i>locked</i> means its lock has closed, and <i>frozen</i> means ownership was renounced before the lock closed, which is just as final. A renounced owner links to the transaction that renounced it, when the page can find it.</p>
+
+  <h2 id="d-render">The renderer</h2>
+  <p>A ward is a pure function of three inputs: the <b>design</b> the minter chose, the <b>minter's address</b>, and the <b>mint index</b> (their first ward, second, …). The renderer reads nothing else, so <code>preview(design, minter, mintIndex)</code> shows the exact ward before it is minted.</p>
+  <h3>The design · chosen by the minter</h3>
+  <p>A 64-bit word, validated on mint.</p>
+  `, tab(['bits', 'field', 'what it is'], [['0–27', 'leak', 'the pattern you draw on the head: 7 × 4 cells, mirrored to 7 × 7'], ['28–35', 'x', '30–170'], ['36–42', 'y', '0–95, drawn at 55 + y'], ['43–47', 'scale', '0.70–2.00 in steps of 0.05'], ['48–51', 'ground', W.GROUND.join(' · ')], ['52–53', 'horizon', W.HORIZON.join(' · ')], ['54–55', 'light', W.LIGHT.join(' · ')], ['56–58', 'leak tone', W.TONE.join(' · ')], ['59–62', 'wing', W.WING.join(' · ')], ['63', 'reserved', 'must be zero']]), `
+  <h3>The hand · salted by the minter's wallet</h3>
+  <p>The salt is a hash of the minter's address and mint number, recomputed every time the ward is drawn and never stored. The same wallet always pulls in the same direction and tint; the rest varies with each mint, so the same design minted by two wallets comes out differently.</p>
+  `, tab(['trait', 'from', 'what it is'], [['pull direction', 'address', 'bits 0 and 4 of the address'], ['tint', 'address', 'one of six, from the address'], ['misregistration', 'salt', '2 or 3 units each way, in the pull direction'], ['tilt', 'salt', '0, ±3 or ±5 degrees; plate is never 0, doubled always 0'], ['texture', 'salt', 'diagonal hatching, dots or none'], ['watcher', 'salt', '1 in 16'], ['double pull', 'salt', '1 in 16, never on the doubled wing']]), `
+  <h3>Two renderers, one output</h3>
+  <p>The page carries a JavaScript copy of the renderer so the design screen can redraw as you drag. Both were tested to produce identical bytes, and after a mint, and on each ward's page, the page asks the chain for its own drawing.</p>
+
+  <h2 id="d-mint">Minting</h2>
+  <p>256 wards across ten wings, one per kind of figure. Ξ 0.005 each plus network fees; no allowlist, no reserve, no time limit. Ids run 1–256. A holder can burn their ward, and its id and its place in the wing are gone for good.</p>
+  `, tab(['wing', 'cap', 'admitted', 'rule'], W.WING.map((w, i) => [w, cap(i), S.loaded ? num(admitted(i)) : '—', rules[i] || ''])), `
+  <p>The page checks a design with <code>validate()</code> before you sign, so a refusal shows up front. A mint can still fail if the wing fills first. These are the codes <code>mint</code> reverts with:</p>
+  `, tab(['code', 'reason'], W.REASON.map((r, i) => [i, r]).slice(1)), `
+
+  <h2 id="d-verify">Verify it yourself</h2>
+  <p>Nothing on this page has to be taken on trust. With Foundry's <code>cast</code> and any Ethereum RPC:</p>
+  <pre>cast call `, st, ` "owner()(address)" --rpc-url $RPC
+cast call `, st, ` "rendererLocked()(bool)" --rpc-url $RPC
+cast call `, st, ` "payee()(address)" --rpc-url $RPC
+cast call `, st, ` "payeeLocked()(bool)" --rpc-url $RPC
+cast call `, st, ` "tokenURI(uint256)(string)" 1 --rpc-url $RPC
+cast call `, rd, ` "preview(uint64,address,uint8)(string)" &lt;design&gt; &lt;minter&gt; 0 --rpc-url $RPC
+cast call `, app, ` "html()(string)" --rpc-url $RPC   # a bootstrap carrying the gzipped document as base64</pre>
+  </div></div>`].join('');
+  V.querySelectorAll('[data-go]').forEach(b => b.onclick = () => document.getElementById(b.dataset.go).scrollIntoView());
+  if (canRead()) readLive().then(L => { const el = document.getElementById('dcon'); if (el) el.innerHTML = contracts(L); });
+}
+
+/* ---- routing · theme ------------------------------------------------------------------------ */
+function route() {
+  const h = location.hash || '#/';
+  document.getElementById('nav-g').className = h === '#/' || h.startsWith('#/ward/') || h === '#/mine' ? 'on' : '';
+  document.getElementById('nav-d').className = h.startsWith('#/design') || h === '#/mint' ? 'on' : '';
+  document.getElementById('nav-docs').className = h === '#/docs' ? 'on' : '';
+  if (h === '#/docs') { docs(); scrollTo(0, 0); return; }
+  if (!pageRead()) { V.innerHTML = `<div class="notice">This page has no way to read this network. Open it in a browser with a wallet on the same network.</div>`; return; }
+  if (S.error) { V.innerHTML = `<div class="notice err">could not read the contract at ${Model.ext('address', CFG.state, CFG.state, XP)}: ${esc(S.error)}</div>`; return; }
+  if (!S.loaded) return;
+  if (h.startsWith('#/ward/')) card(+h.slice(7));
+  else if (h === '#/mine') myWards();
+  else if (h === '#/mint') minting();
+  else if (h.startsWith('#/design')) { const m = h.match(/from=(\d+)/); if (m) D = null; designer(m ? +m[1] : null); }
+  else gallery();
+  scrollTo(0, 0);
+}
+addEventListener('hashchange', route);
+/* The connect menu holds wallet and network at every width, and theme on a phone, where the header has no
+   room for the theme button; both lists of themes are one control. The header's connect
+   always opens its menu, so network stays one press away whether or not a wallet is connected; the
+   in-page connect controls keep connectOrMenu. A press inside keeps a menu open except where the press
+   finishes the job: a theme picked, a wallet picked or disconnected. */
+const wm = document.getElementById('who-menu'), ws = document.getElementById('wsec'), nm = document.getElementById('net-menu'), tm = document.getElementById('theme-menu');
+const toggle = m => {
+  [wm, tm].forEach(x => { x.hidden = x === m ? !x.hidden : true; });
+  const t = store.get(K_THEME) || 'system';
+  document.querySelectorAll('.themes div').forEach(d => { d.className = d.dataset.t === t ? 'on' : ''; });
+};
+const pickTheme = t => { store.set(K_THEME, t); const dark = t === 'dark' || (t === 'system' && matchMedia('(prefers-color-scheme:dark)').matches); document.documentElement.className = dark ? 'dark' : ''; toggle(null); };
+document.getElementById('theme-btn').onclick = e => { e.stopPropagation(); toggle(tm); };
+tm.onclick = e => { e.stopPropagation(); if (e.target.dataset.t) pickTheme(e.target.dataset.t); };
+document.getElementById('who').onclick = e => { e.stopPropagation(); toggle(wm); };
+wm.onclick = e => {
+  e.stopPropagation();
+  const d = e.target.dataset;
+  if (d.a === 'off') { toggle(null); Wallet.disconnect(); }
+  if (d.a === 'pick') { toggle(null); Wallet.usePick(d.rdns); }
+  if (d.t) pickTheme(d.t);
+};
+nm.onclick = e => { if (e.target.dataset.a === 'switch') netSwitch(); };
+/* The menu's switch row. A switch that takes reloads through chainChanged; a declined prompt says
+   nothing; anything else is written into the menu, which is kept open, because that is where the
+   visitor is looking. */
+async function netSwitch() {
+  const r = await Wallet.switchChain(CFG.chainId), m = document.getElementById('netmsg');
+  if (r === 'switched' || r === 'declined' || !m) return;
+  m.textContent = r === 'unknown' ? `your wallet doesn't know ${cname(CFG.chainId)} — add it there first` : 'the wallet refused the switch';
+  m.hidden = false; wm.hidden = false;
+}
+document.addEventListener('click', () => toggle(null)); document.addEventListener('keydown', e => { if (e.key === 'Escape') toggle(null); });
+
+(async () => {
+  await findWallet();
+  if (pageRead()) { try { await load(); } catch (e) { S.error = (e && e.message) || String(e); } }
+  who(); route();
+})();
+</script>
+</body>
+</html>

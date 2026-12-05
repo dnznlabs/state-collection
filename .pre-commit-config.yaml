@@ -1,0 +1,67 @@
+default_install_hook_types: [pre-commit, commit-msg, post-commit]
+
+# Nothing that rewrites files: auto-fixing hooks stash mid-commit and collide
+# with the index.lock `git commit` already holds.
+repos:
+  - repo: https://github.com/pre-commit/pre-commit-hooks
+    rev: v6.0.0
+    hooks:
+      - id: check-yaml
+        stages: [pre-commit]
+      - id: check-added-large-files
+        stages: [pre-commit]
+
+  - repo: https://github.com/betterleaks/betterleaks
+    rev: v1.8.1
+    hooks:
+      - id: betterleaks
+        stages: [pre-commit]
+
+  # `stages` and `always_run` are both load-bearing on these two.
+  - repo: local
+    hooks:
+      - id: custom-pre-commit-script
+        name: Custom Pre Commit Script
+        language: unsupported_script
+        entry: ./scripts/pre-commit.sh
+        pass_filenames: false
+        always_run: true
+        stages: [pre-commit]
+      # The only stage that sees the final message and can still refuse it.
+      # `pass_filenames` is left at its default here, unlike the two scripts
+      # around it: at this stage pre-commit passes the message file as the hook's
+      # only argument, and `pass_filenames: false` passes nothing, so every
+      # commit fails on an unbound $1. Measured, not assumed.
+      - id: custom-commit-msg-script
+        name: Custom Commit Msg Script
+        language: unsupported_script
+        entry: ./scripts/commit-msg.sh
+        always_run: true
+        stages: [commit-msg]
+      - id: custom-post-commit-script
+        name: Custom Post Commit Script
+        language: unsupported_script
+        entry: ./scripts/post-commit.sh
+        pass_filenames: false
+        always_run: true
+        stages: [post-commit]
+
+# fragment: forge-anvil
+  # The commit hook above scans what a commit stages, which under `--all-files` is nothing: it
+  # prints `scanned ~0 bytes (0)`. This second entry is the same betterleaks at the same pin in
+  # tree mode, so it reads every file under the project root — untracked ones included, which is
+  # where a key lands before anyone commits it. Manual stage only: CI invokes it by its alias,
+  # and a commit pays for the staged scan alone.
+  #
+  # The two leading spaces are load-bearing. This file is appended to the project's own
+  # .pre-commit-config.yaml, and the indent is what continues its `repos:` list rather than
+  # starting a second mapping key; `pre-commit validate-config` is the check.
+  - repo: https://github.com/betterleaks/betterleaks
+    rev: v1.8.1
+    hooks:
+      - id: betterleaks
+        alias: betterleaks-tree
+        name: betterleaks (whole tree)
+        entry: betterleaks dir . --redact --verbose
+        pass_filenames: false
+        stages: [manual]

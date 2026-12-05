@@ -1,0 +1,46 @@
+# The files the front-end review pass covers: one repo-relative path per line, `#` lines and blank
+# lines ignored. Same format as `SCOPE` and read by the same substitution, but a separate list: this
+# pass is not the Solidity one. No skill, a web-security prompt (`prompts/frontend-leg.md`), and a
+# surface that is loaded by strangers rather than called by a chain. Copy this to
+# audits/SCOPE.frontend and edit it.
+#
+# Two rules decide what goes in, and both are in `README.md` § The front-end pass:
+#
+#   1. Scope follows the imports of anything that writes into the shipped bundle. The build script
+#      is in, and so is every module it imports: a value that reaches the page through the build is
+#      as interesting as one that reaches it through a chain read, and reviewing an injection point
+#      without its inputs leaves the injected value unread.
+#   2. The pass runs before the first upload, and again after any change to a file named here. Once
+#      a document is on chain it is served to anyone, and the bytes cannot be taken back.
+#
+# Named file by file, never a directory glob: a review whose scope is `app/` would silently grow
+# every time a file lands there, and the provenance block has to be able to say what was read.
+#
+# Excluded, each with the reason the method asks for (`README.md` § Scope), so the next reader does
+# not re-derive it:
+#
+#   app/src/theme.css   a stylesheet the build inlines verbatim at `app/src/index.html` — no script
+#                       and no `__NAME__` token in it, so it carries nothing an attacker can choose.
+#                       It is in the shipped bundle, so add it here the moment it gains either.
+#   app/src/host.html   where a project has one: a local page for driving the build by hand, never
+#                       uploaded and never served to a stranger
+#   tools/, all but     `tools/broadcast.mjs` is in the list: `app/build.mjs` imports its `creations`,
+#   broadcast.mjs       which decides which addresses and blocks from the deploy logs are substituted
+#                       into the page. The contract fragment installs it, not the page's, so it sits
+#                       outside `app/` and a scope drawn around `app/` misses it. Nothing else in
+#                       `tools/` is imported by the build: the rest are tests, writers of fixtures
+#                       and deploy records, checks against a chain or a gateway, and readers of a
+#                       finished bundle. Add any of them here the moment the build imports it.
+#   test/               not shipped
+#   src/                the Solidity scope, in `SCOPE`, reviewed by the other pass
+
+app/build.mjs
+app/bundle.mjs
+app/values.mjs
+app/version.mjs
+app/inline-scripts.mjs
+tools/broadcast.mjs
+app/src/index.html
+app/src/layout.html
+app/src/eth.js
+app/src/model.js

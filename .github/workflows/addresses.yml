@@ -1,0 +1,61 @@
+name: addresses
+
+# Recomputes every recorded CREATE2 address from this tree's init code, on the change rather than on
+# a schedule: a salted address is a function of the init code, so a source edit, a compiler pin, an
+# optimizer setting or a constructor argument can move it with no deploy and no failing test. No
+# chain is read, so this costs nothing but the install.
+#
+# Its own workflow rather than a step in ci.yml, which keeps the two files independent at the price
+# of a second devbox install per pull request once a record exists. Moving it into ci.yml later is
+# a three-line change.
+#
+# The concurrency group is this workflow's own. Groups are repository-wide: sharing ci.yml's group
+# would have the two workflows cancel each other on a pull request, and a cancelled run is neither
+# a pass nor a fail.
+#
+# Every step after the checkout is conditional on a record existing, as attest.yml's are: a project
+# with no record has nothing to recompute. The gate's glob is `[0-9]*.json` and not `*.json`,
+# because the tools read numeric file names only (`attest.mjs`'s `/^\d+\.json$/`, and
+# `mk/35-attest.mk`'s own `ls $(ATTEST_DIR)/[0-9]*.json`): any other `deployments/*.json` would
+# turn this job on over a record it will not read.
+on:
+  push:
+    branches: [main]
+    paths-ignore: ["**.md"]
+  pull_request:
+    paths-ignore: ["**.md"]
+
+concurrency:
+  group: addresses-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+
+jobs:
+  addresses:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      actions: read   # .github/actions/devbox says why
+    steps:
+      - name: checkout
+        uses: actions/checkout@v7
+        with:
+          submodules: recursive
+          persist-credentials: false
+
+      - name: devbox
+        if: hashFiles('deployments/[0-9]*.json') != ''
+        uses: ./.github/actions/devbox
+
+      - name: cache solc
+        if: hashFiles('deployments/[0-9]*.json') != ''
+        uses: actions/cache@v5
+        with:
+          path: ~/.svm
+          key: svm-${{ runner.os }}-${{ hashFiles('foundry.toml') }}
+
+      - name: addresses-check
+        if: hashFiles('deployments/[0-9]*.json') != ''
+        run: devbox run -- make addresses-check

@@ -1,0 +1,16 @@
+{
+  "_comment": [
+    "The endpoints tools/rpc-depth.mjs measures. Ships with none: a list of someone else's",
+    "endpoints is worse than an empty one, because it looks measured. Add this project's own,",
+    "then commit the table the probe writes beside the commit that filled this file.",
+    "",
+    "Each entry is a URL, or an object: { url, role, chain }. `role` is free text for the table --",
+    "'doc' for the one the page's PUBLIC_RPC names is the useful convention. `chain` is advisory:",
+    "the probe files every endpoint under the chain its own eth_chainId answers, and reports a",
+    "disagreement rather than trusting this file.",
+    "",
+    "Three per chain, and not all from one operator: otherwise 'three endpoints' is one endpoint",
+    "measured three times."
+  ],
+  "endpoints": []
+}

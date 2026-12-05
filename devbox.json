@@ -1,0 +1,14 @@
+{
+  "$schema": "https://raw.githubusercontent.com/jetify-com/devbox/0.22.0/.schema/devbox.schema.json",
+  "packages": [
+    "git@latest",
+    "pre-commit@latest",
+    "process-compose@latest",
+    "foundry@1.7.1",
+    "nodejs@24",
+    "serve@14.2.6",
+    "jq@latest",
+    "slither-analyzer@0.11.5",
+    "go@1.27"
+  ]
+}

@@ -1,0 +1,10 @@
+# Bytecode fixtures: one per line, `<path> <address> <what it is>`.
+#
+# `tools/bytecode-fixtures.sh` writes each path from `cast code` at the pinned block and rewrites
+# PROVENANCE.md with the byte count and codehash a test asserts before it etches. The path is
+# relative to this directory; the address is where the contract really lives on mainnet, which is
+# also the address a test etches it at, because a fixture at the wrong address can still answer a
+# call.
+#
+# Add a line, run the tool pinned to the block PROVENANCE.md records, and commit all three.
+create2-deployer.hex 0x4e59b44847b379578588920cA78FbF26c0B4956C Keyless CREATE2 deployer, the one behind `forge create2`

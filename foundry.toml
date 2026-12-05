@@ -1,0 +1,24 @@
+[profile.default]
+src = "src"
+out = "out"
+libs = ["lib"]
+script = "scripts/forge"
+solc = "0.8.26"
+optimizer = true
+optimizer_runs = 1000
+via_ir = true
+evm_version = "cancun"
+remappings = [
+  "solady/=lib/solady/src/",
+  "forge-std/=lib/forge-std/src/",
+]
+
+fs_permissions = [{ access = "read", path = "./app/dist" }, { access = "read-write", path = "./out/parity" }]
+
+[fmt]
+line_length = 120
+
+# fragment: onchain-dapp
+# The fragment's block appends `[[profile.default.fs_permissions]]` read ./app/dist, which is already
+# the first entry of the inline fs_permissions above; TOML forbids one key in both forms, so the
+# block is reduced to this comment and its marker kept so add.sh does not append it again.

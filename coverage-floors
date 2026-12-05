@@ -1,0 +1,14 @@
+# Per-file coverage floors, read by scripts/coverage-floor.sh:
+#
+#   <path> <lines%> <branches%>
+#
+# Every file in src/ needs a line here, or `make coverage` is red and names the one that does not.
+# A floor is the measured figure rounded down and one point under: ordinary drift is not a red
+# build, a real regression is. Raise a floor when coverage rises; never lower one to make a run
+# pass. Lines and branches only — statements and funcs are printed and not gated.
+#
+# A fragment that ships its own src/ files appends its lines below, under its own marker, so the
+# floors live with the project rather than inside one fragment's script.
+
+# fragment: onchain-dapp
+src/App.sol 88 87

@@ -1,0 +1,66 @@
+# Deploys this project's gateway by calling `dnznlabs/gw44`'s reusable workflow, which builds static
+# files that read this project's `App` from each configured chain in the visitor's own browser. The
+# guide is `docs/DEPLOY.md` in that repository, read at the pinned commit.
+#
+# BEFORE THIS WORKFLOW CAN RUN, THIS PROJECT MUST FILL IN THREE THINGS. Every one of them is marked
+# PROJECT below, and the run fails on the placeholders rather than deploying something wrong:
+#   1. the gw44 commit, in both places it appears (see the note on pinning twice);
+#   2. the two configuration paths, `config:` and `chains:`;
+#   3. the `expect:` block -- the lines the build prints locally, pasted in.
+#
+# Dispatch only, from the default branch, and never on a push or a schedule: a deploy replaces the
+# site every check is measured against, so it is a decision rather than a consequence.
+#
+# The gw44 commit is pinned TWICE -- in `uses:`, so the workflow is pinned, and in `gw44-ref`, so
+# the source it builds is. They must be the same commit and nothing inside the called workflow can
+# check that: `uses:` is resolved before the job starts and is not readable from inside it.
+name: deploy-gateway
+
+on:
+  workflow_dispatch:
+    inputs:
+      verify-only:
+        description: Build and check, deploy nothing. The way to exercise the whole path without replacing the live site.
+        type: boolean
+        # TRUE. A template lands in projects that have not filled in their
+        # `expect` lines or their config paths yet, and the first dispatch of an unfilled workflow
+        # should prove the path rather than publish. Deploying is then a second, explicit choice:
+        # untick this box. A project that dispatches this many times a week should flip the default
+        # once, deliberately, rather than reading past it every time.
+        default: true
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+  # Not for the deploy: the called workflow lists this run's artifacts to wait for the one it just
+  # uploaded, and a called workflow's token is capped by this grant, so withholding it breaks the
+  # wait rather than the deploy.
+  actions: read
+
+# No `concurrency` here on purpose. The called workflow declares `group: pages` itself, which is what
+# serialises deploys; a caller that names the SAME group deadlocks the call and the run fails at
+# startup with zero jobs and no log to read. A caller that wants its own group must use a different
+# name.
+
+jobs:
+  deploy:
+    # PROJECT: pin a gw44 commit here and in `gw44-ref` below. The same 40-character SHA in both.
+    uses: dnznlabs/gw44/.github/workflows/deploy-pages.yml@84149d38b2379bed70f657e2d883815182081642
+    with:
+      gw44-ref: '84149d38b2379bed70f657e2d883815182081642'
+      # PROJECT: this repository's own two configuration files. gw44's DEPLOY.md describes both.
+      config: deploy/gw44.json
+      chains: deploy/chains.json
+      verify-only: ${{ inputs.verify-only }}
+      # PROJECT: replace every line below with the ones the build printed locally, from THIS
+      # repository's configuration files, at the pinned commit. Any difference fails the run before
+      # anything is deployed; whitespace is normalised on both sides, so these are the build's own
+      # lines. The zeros are a placeholder and will not match anything: that is deliberate, so an
+      # unfilled workflow cannot deploy.
+      expect: |
+        a2cff3de9356a033881ae6bd798c78f3e36d5f5a7cea4166e174a32f8b7c3f6b     9154  404.html
+        df766e20bce90a09423db5d63851f1b1fbeb0d5c10a5518fcc5947cde4f26e35     7672  gw44-sw.js
+        a2cff3de9356a033881ae6bd798c78f3e36d5f5a7cea4166e174a32f8b7c3f6b     9154  index.html
+    secrets:
+      gw44-read-key: ${{ secrets.GW44_READ_KEY }}

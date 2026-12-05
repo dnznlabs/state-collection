@@ -1,0 +1,35 @@
+version: "0.5"
+
+processes:
+  # DEV ONLY. Every interface, so a wallet outside the VM can reach it; anvil's admin RPC is
+  # unauthenticated and its keys are public. Never run this on a shared network.
+  anvil:
+    command: "anvil --host 0.0.0.0 --port $ANVIL_PORT"
+    availability:
+      restart: "on_failure"
+    readiness_probe:
+      exec:
+        command: "cast block-number --rpc-url http://127.0.0.1:$ANVIL_PORT"
+      initial_delay_seconds: 1
+      period_seconds: 2
+
+  # The second dev chain: same keys, another chain id. `make same-address` deploys the contracts
+  # to it and compares the addresses with the first chain's. Not part of the deploy below.
+  anvil-b:
+    command: "anvil --host 0.0.0.0 --port $ANVIL_B_PORT --chain-id 31338"
+    availability:
+      restart: "on_failure"
+    readiness_probe:
+      exec:
+        command: "cast block-number --rpc-url http://127.0.0.1:$ANVIL_B_PORT"
+      initial_delay_seconds: 1
+      period_seconds: 2
+
+  # One-shot: anvil starts empty, so every start redeploys.
+  deploy:
+    command: "make deploy addresses"
+    availability:
+      restart: "no"
+    depends_on:
+      anvil:
+        condition: process_healthy

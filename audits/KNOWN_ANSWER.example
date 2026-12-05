@@ -1,0 +1,32 @@
+# What a leg should have found, so a run can be graded. Copy this to audits/KNOWN_ANSWER.md for the
+# Solidity scope and fill it in. The runner never puts it in the tree the legs read — it reaches the
+# rollup as prompt text (audits/README.md § Running blind) — so a leg cannot be graded against it
+# and read it in the same run.
+#
+# One answer file per scope file. A front-end pass has its own scope and is graded against its own
+# answer, never this one: a finding this file does not list is new only for the scope it covers.
+#
+# Every entry is re-verified against the source each run, not inherited. The header below is what
+# `scripts/audit-blind.sh hashes <sha>` prints, minus its `# recorded` line; audit-blind.sh refuses
+# to run while it names anything but the source being reviewed, so a stale answer stops the audit
+# instead of grading one source against another's findings.
+
+```
+# reviewed commit <the full 40-character sha this answer was verified against>
+<64 hex digits>  scripts/forge/Deploy.s.sol
+<64 hex digits>  src/Counter.sol
+```
+
+## Still in the code
+
+<!-- One line per finding a leg can find in the source above: file, function, mechanism. -->
+
+## Closed before this run
+
+<!-- One line per finding that is gone, each naming the mechanism that closed it: file, function,
+     mechanism. A leg that reports one did not read the code it was given. -->
+
+## Earlier findings still in the code
+
+<!-- One line per finding an earlier audit already filed and this source still has: file, function,
+     mechanism. The rollup cites the earlier audit instead of filing it as new. -->

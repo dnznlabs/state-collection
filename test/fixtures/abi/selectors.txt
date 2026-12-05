@@ -1,0 +1,9 @@
+number() 0x8381f58a
+increment() 0xd09de08a
+html() 0x33c34ac3
+request(string[],(string,string)[]) 0x1374c460
+addChunk(bytes) 0x32ee2d4e
+setChunks(address[],bool) 0x10b744bf
+setVersion(string) 0x788bc78c
+lock() 0xf83d08ba
+chunkCount() 0xf91f0937

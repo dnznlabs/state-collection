@@ -1,0 +1,52 @@
+name: audit
+
+on:
+  push:
+    branches: [main]
+    # Release tags, and deliberately not the audit-* tags scripts/audit-blind.sh prints at the end
+    # of a run. An audit-<date> tag marks the bytes that were reviewed, and it names a commit made
+    # before the commit that files the review's own record — so audit-check at that tag reads the
+    # previous review's record and reports the reviewed source as changed. A tag that marks
+    # reviewed bytes is not checked against itself.
+    tags: ['*', '!audit-*']
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  # Every test SECURITY.md names is a test the suite has.
+  security-tests:
+    if: github.ref_type != 'tag'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      actions: read   # .github/actions/devbox says why
+    steps:
+      - name: checkout
+        uses: actions/checkout@v7
+        with:
+          submodules: recursive
+
+      - name: devbox
+        uses: ./.github/actions/devbox
+
+      - name: security-tests
+        run: devbox run -- make security-tests
+
+  # What is tagged is what was reviewed. On a release tag and on request, not on every pull request:
+  # a project still in development changes src/ between reviews on purpose. The audit-* tags are
+  # excluded by the filter above, with the reason there.
+  audit-check:
+    if: github.ref_type == 'tag' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    steps:
+      - name: checkout
+        uses: actions/checkout@v7
+        with:
+          # The reviewed commit must be reachable, and its ancestry readable.
+          fetch-depth: 0
+
+      - name: audit-check
+        run: bash scripts/audit-check.sh

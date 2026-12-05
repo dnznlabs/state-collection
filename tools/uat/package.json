@@ -1,0 +1,10 @@
+{
+  "name": "uat-driver",
+  "private": true,
+  "type": "module",
+  "description": "The browser driver: what the page does in a real browser, as assertions.",
+  "engines": { "node": ">=22" },
+  "dependencies": {
+    "playwright-core": "1.63.0"
+  }
+}

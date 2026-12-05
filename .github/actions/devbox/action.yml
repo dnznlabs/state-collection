@@ -1,0 +1,40 @@
+name: devbox
+description: Install devbox and this project's packages, and try a second time before failing the job
+
+# The one place the install is declared; every workflow that needs the toolchain calls this after its
+# checkout. The Nix installer is a download nothing caches, and one failed fetch of it
+# (`curl: (22) The requested URL returned error: 618`) used to turn a check red with no test run.
+#
+# The first attempt may fail without failing the job. The second may not, so a broken pin or an
+# upstream that is really down is still red.
+#
+# When an attempt fails, jetify's action prints "It is likely that nix has shipped a backwards
+# incompatible change" and tells you to delete caches, whatever went wrong. Read the error above that
+# line first. After a failed download there is no cache to delete, and a re-run is the fix. It lists the
+# caches through the API, so a job that calls this grants `actions: read`; without it the listing is a 403
+# and a second error.
+runs:
+  using: composite
+  steps:
+    - name: install
+      id: first
+      continue-on-error: true
+      uses: jetify-com/devbox-install-action@v0.15.0
+      with:
+        # Pinned to the version devbox.json's $schema names. The same in both attempts.
+        devbox-version: 0.22.0
+        enable-cache: true
+
+    - name: wait before the second attempt
+      if: steps.first.outcome == 'failure'
+      shell: bash
+      run: |
+        echo "::warning::the devbox install failed once and is being tried again"
+        sleep 20
+
+    - name: install, second attempt
+      if: steps.first.outcome == 'failure'
+      uses: jetify-com/devbox-install-action@v0.15.0
+      with:
+        devbox-version: 0.22.0
+        enable-cache: true
