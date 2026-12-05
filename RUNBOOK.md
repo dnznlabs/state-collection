@@ -42,6 +42,7 @@ specifically because one gate reads `${PIPESTATUS[0]}`: an exit code measured of
 ```sh
 # the chain
 export RPC=<full https URL>          # no alias; every command passes --rpc-url "$RPC"
+export RECORD_RPC=<public https URL> # no key in it: it is written into the published record (2d)
 export CHAIN_ID=11155111             # 11155111 Sepolia · 1 mainnet · 31337 anvil
 
 # the key that signs. $SIGNER names the wallet and nothing else: forge script and cast send spell
@@ -49,7 +50,10 @@ export CHAIN_ID=11155111             # 11155111 Sepolia · 1 mainnet · 31337 an
 # because it can be more than one word.
 export DEPLOYER=<signing address>    # becomes owner() of both contracts
 export SIGNER="--ledger"             # UNVERIFIED: no rehearsal has had a device attached
-#   Sepolia from a keystore:  SIGNER="--account <name>"
+#   Sepolia from a keystore:  SIGNER="--account <name>"   — it asks for the password at each send.
+#     To ask once, SIGNER="--account <name> --password-file <a mode-600 file>", deleted afterwards.
+#     Never `export ETH_PASSWORD`: foundry reads it as a password *file* path, so the password is
+#     printed in a "does not exist" error, and every later `cast call` then demands a --keystore.
 #   anvil:                    SIGNER="--private-key <anvil account 0's private key>"
 #   Mainnet: the key never touches an automated machine — the run is prepared and checked there,
 #   and a human signs. Verifying the --ledger form against the device belongs to mainnet's
@@ -349,9 +353,16 @@ not a **wrong** one. No on-chain guard distinguishes a checksummed wrong payee f
 `_checkPayee` (`src/State.sol:275`) rejects only `address(0)` and `address(this)`. That residual is
 what § The payee proof exists for.
 
-**2b. Send `DeployApp.s.sol`.**
+**2b. Send `DeployApp.s.sol` — once the endpoint has seen all of 2a.**
 
 ```sh
+# A load-balanced endpoint can answer 2b's simulation from a node that has not seen 2a's last send,
+# and forge then signs a nonce already used: "nonce too low: next nonce 3, tx nonce 2" on Sepolia.
+SETTLED() { local want=$1 n; for i in $(seq 30); do
+  n=$(cast nonce "$DEPLOYER" --rpc-url "$RPC") && [ "$n" -ge "$want" ] && { echo "nonce $n"; return; }
+  sleep 2; done; echo "STOP: the endpoint is still behind (nonce ${n:-unread}, want $want)"; false; }
+SETTLED $(node -e 'console.log(require("./"+process.argv[1]).transactions.length)' \
+  broadcast/Deploy.s.sol/$CHAIN_ID/run-latest.json)
 OWNER=$DEPLOYER APP_VERSION=$APP_VERSION \
   forge script scripts/forge/DeployApp.s.sol --rpc-url "$RPC" --broadcast $GAS_X $SIGNER
 ```
@@ -359,6 +370,10 @@ OWNER=$DEPLOYER APP_VERSION=$APP_VERSION \
 `OWNER` is required here too (`vm.envAddress` in `DeployApp.run`); `APP_VERSION` falls back to `v1.0`
 when unset, so pass it rather than rely on the fallback. `App` is in this broadcast's own log, not
 `Deploy.s.sol`'s, which is why step 2c reads two.
+
+**If 2b fails on the nonce, nothing was sent:** the address forge printed holds no code. Run `SETTLED`
+and 2b again; `App` lands at the next nonce's address instead. Run `SETTLED` with the nonce you expect
+before every later send from `$DEPLOYER` too — steps 4 and 5 sit right behind a send of their own.
 
 **2c. Read the addresses back out of the two broadcast records, checksummed.**
 
@@ -405,7 +420,7 @@ address against `deployments/$CHAIN_ID.json` and refuses to run without it (`app
 for chain … is checked against its deployment record"*), so write the record from the two logs first:
 
 ```sh
-make record RPC="$RPC" CHAIN_ID="$CHAIN_ID"   # must print: attest: wrote deployments/<CHAIN_ID>.json — 3 contract(s)
+make record RPC="$RECORD_RPC" CHAIN_ID="$CHAIN_ID"   # must print: attest: wrote deployments/<CHAIN_ID>.json — 3 contract(s)
 node app/build.mjs --chain "$CHAIN_ID" --set RENOUNCED=__RENOUNCED__ --set COMMIT="$(node app/commit.mjs)"
 #   no --dev: the query overrides are stripped, which is what the chain must get
 ls -l app/dist/

@@ -64,9 +64,23 @@ function compareOutsideSpans(onChain, built, spans) {
 
 const treeCompiler = () => (readFileSync('foundry.toml', 'utf8').match(/^solc\s*=\s*"([^"]+)"/m) || [])[1] ?? null;
 
+/* The record is committed and published, and its `rpc` is what every later check reads through, so
+   it must be an endpoint anyone can use: a URL with credentials, a query string, or a path segment
+   shaped like an API key is refused rather than written into the record. */
+function keyed(url) {
+  let u;
+  try { u = new URL(url); } catch (e) { return 'is not a URL'; }
+  if (u.username || u.password) return 'carries credentials';
+  if (u.search) return 'carries a query string';
+  if (u.pathname.split('/').some(s => s.length >= 20 && /[0-9]/.test(s) && /^[A-Za-z0-9_-]+$/.test(s))) return 'has a path segment shaped like an API key';
+  return null;
+}
+
 function record() {
   const chain = arg('chain'), rpc = arg('rpc');
   if (!chain || !rpc) throw new Error('--record needs --chain <id> and --rpc <url>');
+  const why = keyed(rpc);
+  if (why) throw new Error(`the --rpc for a record ${why}; the record is published, so pass a public endpoint`);
   const answered = cast('chain-id', '--rpc-url', rpc);
   if (answered !== chain) throw new Error(`${rpc} answered chain id ${answered}, not ${chain}`);
   const contracts = {};
