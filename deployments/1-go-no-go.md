@@ -57,4 +57,4 @@ That is intended (#19, ruled 2026-12-05). A failed send shifts every later addre
 
 ## Decision
 
-Go, 2026-12-05, from the Product Owner:
+Go, 2026-12-05, from the Product Owner: "Go for mainnet".
