@@ -1,0 +1,24 @@
+{
+  "chainId": 11155111,
+  "read": "2026-12-05",
+  "commit": "c864b13899b796462f8214eb3f4ceb38c38f3849",
+  "compiler": "0.8.26",
+  "rpc": "https://ethereum-sepolia-rpc.publicnode.com",
+  "contracts": {
+    "WardRenderer": {
+      "address": "0x6263A9276Ce0477b4b47c225C876a70De620d376",
+      "codeKeccak": "0x8d1fc106614b25ca396f58c5cac0da08f0f18f578e30df3b717324d68accfcfa",
+      "immutables": []
+    },
+    "State": {
+      "address": "0xF5F6a788a50D74BE48adc76102Cd63F5581Cf289",
+      "codeKeccak": "0x95c1012ad6bccbb8ade9ce4f37605303f1d822b763e180d398110d9e0424fef2",
+      "immutables": []
+    },
+    "App": {
+      "address": "0xf0543Be66EcDA90F698e7Fb8290aEB25F6D4DE5C",
+      "codeKeccak": "0x31c712ef1924712b8ac6d96219c566fa19348bc3af78986e358f1e65c84a618a",
+      "immutables": []
+    }
+  }
+}
