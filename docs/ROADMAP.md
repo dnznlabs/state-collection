@@ -84,7 +84,10 @@ never sits on a host an autonomous agent runs on, and no agent signs with it una
    passed, the vault
    `0x00c0e88778E3e3d17AcaaBC7550deC7Ab61F3790` is read as a contract with the expected signer set,
    then `transferOwnership` on both contracts, and `owner()` reads that vault on both. Sepolia's two
-   contracts, deployed before this step existed, move in the same session as mainnet's. After it, every `setRenderer`,
+   contracts, deployed before this step existed, move in the same session as mainnet's. The two
+   chains share every address (#19, ruled 2026-12-05), so a proposal's payload cannot say which chain
+   it is for: every vault proposal names its chain id in its note, and each signer confirms the chain
+   in the vault before signing. After it, every `setRenderer`,
    `setContractURI` and `setPayee` is a multisig proposal: custody is bought with response time, on
    purpose.
 
@@ -97,7 +100,10 @@ exists.
 Entered only once mainnet has been **watched**: real mints, real wallets, real indexers, and a final
 fee destination. That is a judgement over time, not a runbook step, which is why this is its own
 milestone. After it, nothing can change a ward, its art or its fees again, including a mistake made
-here; only the page, which the Ops vault keeps. The order is `docs/design.md` § One-way doors; every send is a multisig proposal.
+here; only the page, which the Ops vault keeps. The order is `docs/design.md` § One-way doors; every
+send is a multisig proposal, named by chain id as § Mainnet criterion 8 says. It matters most here:
+`lockRenderer()`, `lockPayee()` and `renounceOwnership()` take no arguments, so the same proposal on
+the other chain is the same bytes.
 
 1. **A written go/no-go**, separate from mainnet's, recording what was observed under real use and
    that nothing is left to change.
