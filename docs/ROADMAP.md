@@ -11,7 +11,7 @@ so. A criterion that changes is amended here, in the same change as whatever mov
 | Milestone | Goal | Status |
 |:--|:--|:--|
 | [Sepolia](#sepolia) | The audited tree deployed and run end to end on Sepolia from this repository, and a person accepts the product from a browser wallet | **done** 2026-12-05, accepted in writing by the Product Owner |
-| [Mainnet](#mainnet) | The runbook Sepolia proved, executed on mainnet behind a written go/no-go. Ends live, correct and **owned by the Ops vault**, nothing locked | not started |
+| [Mainnet](#mainnet) | The runbook Sepolia proved, executed on mainnet behind a written go/no-go. Ends live, correct and **owned by the Ops vault**, nothing locked | **done** 2026-12-05, recorded in `deployments/1.md` |
 | [Locks and renounce](#locks-and-renounce) | `State`'s doors closed in order and its ownership renounced, after mainnet has been watched under real use; `App` stays with the Ops vault | not started |
 
 **Going public is not a milestone** and is not tied to one; whenever it happens, it follows
