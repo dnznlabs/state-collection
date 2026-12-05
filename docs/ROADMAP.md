@@ -12,7 +12,7 @@ so. A criterion that changes is amended here, in the same change as whatever mov
 |:--|:--|:--|
 | [Sepolia](#sepolia) | The audited tree deployed and run end to end on Sepolia from this repository, and a person accepts the product from a browser wallet | **done** 2026-12-05, accepted in writing by the Product Owner |
 | [Mainnet](#mainnet) | The runbook Sepolia proved, executed on mainnet behind a written go/no-go. Ends live, correct and **owned by the Ops vault**, nothing locked | not started |
-| [Locks and renounce](#locks-and-renounce) | Every one-way door closed in order and ownership renounced, after mainnet has been watched under real use | not started |
+| [Locks and renounce](#locks-and-renounce) | `State`'s doors closed in order and its ownership renounced, after mainnet has been watched under real use; `App` stays with the Ops vault | not started |
 
 **Going public is not a milestone** and is not tied to one; whenever it happens, it follows
 [§ Going public](#going-public).
@@ -93,8 +93,8 @@ exists.
 
 Entered only once mainnet has been **watched**: real mints, real wallets, real indexers, and a final
 fee destination. That is a judgement over time, not a runbook step, which is why this is its own
-milestone. After it, nothing in this repository can change anything on chain again, including a
-mistake made here. The order is `docs/design.md` § One-way doors; every send is a multisig proposal.
+milestone. After it, nothing can change a ward, its art or its fees again, including a mistake made
+here; only the page, which the Ops vault keeps. The order is `docs/design.md` § One-way doors; every send is a multisig proposal.
 
 1. **A written go/no-go**, separate from mainnet's, recording what was observed under real use and
    that nothing is left to change.
@@ -105,22 +105,18 @@ mistake made here. The order is `docs/design.md` § One-way doors; every send is
 4. **The locks in order**, each verified by a read before the next: `setContractURI` if the metadata
    is changing at all, then `lockRenderer()`, then `lockPayee()`. Both lock reads end `true`.
 5. **`renounceOwnership()` on `State`, then the dapp rebuilt with `RENOUNCED=<that tx hash>` and
-   re-uploaded, then `renounceOwnership()` on `App`.** `App`'s renounce freezes the page, so the link
-   to `State`'s renounce has to be in it first.
-6. **Every hash recorded**, and the README updated to say the collection is immutable and unowned.
+   re-uploaded** through a vault proposal (`RUNBOOK.md` § Updating the page once the vault owns `App`).
+6. **Every hash recorded**, and the README updated to say `State` is immutable and unowned, and that
+   the Ops vault owns the page.
 
-`App.lock()` is out of scope unless there is by then a reason to claim the document is immutable: the
-dapp is the component most likely to need a fix, and leaving it unlocked freezes nothing else. If it
-is sent, it goes after the `RENOUNCED` re-upload and before `App`'s renounce: a locked `App` refuses
-`setChunks`, so locking it first leaves the renounce link out of the page for good.
+**`App` is neither locked nor renounced** (ruled 2026-12-05). The Ops vault keeps it so the page can
+be fixed; leaving it open freezes nothing about the wards.
 
 **Rehearsed on Sepolia, 2026-12-05** (throwaway `State` `0x456dEEAE443EdFEb52A17bAC69D0C2cA3eA0B2B3`,
 `App` `0x2Cc694764D0ee72Dbd76d4c714dE93903A514B44`), the whole sequence above, `App.lock()` included,
-each step read back before the next. What it showed:
+each step read back before the next. It ran the earlier plan, which also locked and renounced `App`.
+What it showed:
 
-- **`App.lock()`'s place is forced, not preferred.** Sepolia's criterion 7 and `docs/design.md` first
-  put it before `State`'s renounce, which would have frozen the page without the link to that
-  renounce.
 - **A refusal changes meaning after a renounce.** While owned, a locked setter reverts `Locked()`
   (`0x0f2e5b6c`); once renounced, the same call reverts `Unauthorized()` (`0x82b42900`) because the
   owner check runs first. So the go/no-go verifies each door by reading its state (`rendererLocked`,
@@ -128,8 +124,7 @@ each step read back before the next. What it showed:
 - **`lockRenderer()` refuses before `setContractURI`** (`NoContractURI()`, `0x854ea04c`), as
   `docs/design.md` says. The order cannot be got wrong silently.
 - **The rebuild is the slow step.** It needs `make record`, a non-dev build with
-  `RENOUNCED=<State's renounce tx>`, the chunk upload, and the chain-document equality, in one sitting
-  between two renounces. The page cannot be built before `State`'s renounce lands, because its hash is
+  `RENOUNCED=<State's renounce tx>`, the chunk upload, and the chain-document equality. The page cannot be built before `State`'s renounce lands, because its hash is
   an input, so on mainnet the chunk writes, the signers' `make upload-calldata` comparison and the
   `setChunks` proposal are a second signing round after it. Plan both rounds as one session.
 

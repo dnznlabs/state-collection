@@ -22,15 +22,14 @@ The order the doors close in is a fact about the contracts, whenever it happens:
    is then fixed forever. It also refuses a renderer that is an EIP-7702 delegation, whose key could
    re-point it after the lock.
 3. **`lockPayee()`**, after the payee is final.
-4. **`App.lock()`** — optional, and not recommended without a reason to claim the document is
-   immutable. A separate contract with a separate owner; leaving it unlocked freezes nothing else.
-   If sent, it waits for the re-upload below: a locked `App` refuses `setChunks`, so it goes after
-   `State`'s renounce and the rebuilt page, and before `App`'s renounce.
+4. **`App.lock()`** — not sent. `App` is a separate contract with a separate owner; leaving it
+   unlocked freezes nothing else, and the page is the component most likely to need a fix.
 
-**Renouncing** (`renounceOwnership()`, Solady `Ownable`) comes after the locks and freezes whatever is
-still open: `State` first, then rebuild the dapp with `RENOUNCED=<that tx hash>` and re-upload it so
-the docs page links the renounce without a wallet, then `App` last. `App`'s own renounce freezes the
-page, so that link can only ever be found live — the docs page queries the `OwnershipTransferred` log.
+**Renouncing** (`renounceOwnership()`, Solady `Ownable`) comes after the locks and applies to `State`
+only, which freezes whatever is still open there. The dapp is then rebuilt with `RENOUNCED=<that tx
+hash>` and re-uploaded through a vault proposal, so the docs page links the renounce without a wallet.
+**`App` is not renounced:** the Ops vault keeps it, unlocked, so the page can still be fixed. That
+leaves the vault able to change the page and nothing about the wards, their art or their fees.
 
 ## The gas window
 

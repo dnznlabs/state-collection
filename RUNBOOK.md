@@ -14,9 +14,9 @@ as a check.
 
 ## Not in this runbook
 
-No door closes on launch day and ownership is not renounced on launch day. All four one-way doors,
-the renounce of both contracts, and `App`'s own freeze are a later step, taken after mainnet has been
-watched under real use, with its own document. The order they must close in is
+No door closes on launch day and ownership is not renounced on launch day. `State`'s doors and its
+renounce are a later step, taken after mainnet has been watched under real use, with its own document;
+`App` is never locked or renounced, because the Ops vault keeps it. The order they must close in is
 [`docs/design.md` § One-way doors](docs/design.md#one-way-doors).
 
 So: the words `lockRenderer`, `lockPayee` and `renounceOwnership` appear in this file **only in this
