@@ -170,8 +170,25 @@ const Wallet = (() => {
     CHAIN = on;
     return on;
   }
-  /** One transaction, for the wallet to sign and send: the hash, or the wallet's own error. */
-  function send(params) { return P.request({ method: 'eth_sendTransaction', params: [params] }); }
+  /** One transaction, for the wallet to sign and send: the hash, or the wallet's own error. Its
+      `from` is checked against the accounts the wallet has connected to this page *now*, as the chain
+      is by `readChain`: MetaMask's in-app browser can change or drop the site's account without an
+      `accountsChanged`, and then refuses the send as "must provide an ethereum address". An account
+      that is not connected is asked for; a different one is adopted and the send refused, because the
+      hand on screen was drawn from the old one and a mint from another wallet is another ward. */
+  async function send(params) {
+    const has = a => Array.isArray(a) && a.some(x => String(x).toLowerCase() === String(params.from).toLowerCase());
+    let a = null;
+    try { a = await P.request({ method: 'eth_accounts' }); } catch (e) {}
+    if (!has(a)) {
+      a = await P.request({ method: 'eth_requestAccounts' });
+      if (!has(a)) {
+        ACC = (Array.isArray(a) && a[0]) || null; onAccount(); onChain();
+        throw new Error('the wallet is on another account now — check what it shows and press again');
+      }
+    }
+    return P.request({ method: 'eth_sendTransaction', params: [params] });
+  }
 
   /* ---- the network -------------------------------------------------------------------------- */
   /* Asked only when the visitor presses for it, never on load or connect: the prompt is the
