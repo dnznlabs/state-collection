@@ -269,7 +269,7 @@ function readProvider() {
 }
 const walletReads = () => !!Wallet.provider() && Wallet.chain() !== null && !wrongChain();
 const pageRead = () => walletReads() ? Wallet.provider() : (PAGEP ||= readProvider());
-const call = async (to, sig, args, types) => Eth.dec(types, await pageRead().request({ method: 'eth_call', params: [{ to, data: Eth.enc(sig, args) }, 'latest'] }));
+const call = async (to, sig, args, types, at = 'latest') => Eth.dec(types, await pageRead().request({ method: 'eth_call', params: [{ to, data: Eth.enc(sig, args) }, at] }));
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const SETTLE_TRIES = 10;
 /* The wallet, found. A dev build given `?rpc=` takes its endpoint as the wallet instead: anvil's
@@ -298,12 +298,15 @@ const XP = EXPLORER[CFG.chainId];
 
 /* ---- collection state ----------------------------------------------------------------------- */
 const S = { admitted: [], tokens: [], census: W.census([], []), loaded: false, error: null };
-async function load() {
+/* `at` is a block number after a receipt: a wallet answers `latest` from its own cached head, which
+   can trail the receipt's block for many seconds, and a node that has not seen that block yet throws
+   rather than answering from an older one. */
+async function load(at = 'latest') {
   // Only the counts change; the rest of each wing is W.RULES, which the parity gate pins to wing().
   // uint16[10] is static, so it decodes as ten inline words.
   const [counts, [recs, owners, extras]] = await Promise.all([
-    call(CFG.state, 'admitted()', [], Array(10).fill('uint16')),
-    call(CFG.state, 'dump()', [], ['uint256[]', 'address[]', 'uint96[]'])]);
+    call(CFG.state, 'admitted()', [], Array(10).fill('uint16'), at),
+    call(CFG.state, 'dump()', [], ['uint256[]', 'address[]', 'uint96[]'], at)]);
   S.admitted = counts.map(Number);
   /* dump() is totalMinted long and zeroes exactly the burned ids, so it is also the burn count: no
      third call. A burned id keeps its place as { id, burned: true }, with no record, no owner and no
@@ -624,7 +627,7 @@ async function burnNow(id, box, arm) {
     rc = await waitReceipt(hash, POLL_MS);
   }
   if (rc.status !== '0x1') return notSent(`reverted in block ${parseInt(rc.blockNumber, 16)}`, 'reverted');
-  if (!await Model.settle(load, () => !!(S.tokens.find(x => x.id === id) || {}).burned, SETTLE_TRIES, 1000, sleep)) {
+  if (!await Model.settle(() => load(rc.blockNumber), () => !!(S.tokens.find(x => x.id === id) || {}).burned, SETTLE_TRIES, 1000, sleep)) {
     const t = S.tokens.find(x => x.id === id);
     if (t && !t.burned) { Object.keys(t).forEach(k => { if (k !== 'id') delete t[k]; }); t.burned = true; if (!S.census.burned.includes(id)) S.census.burned.push(id); }
   }
@@ -838,17 +841,20 @@ async function minting() {
   const topic = '0x' + W.keccak(W.utf8('Admitted(uint256,address,uint64,uint8)'));
   const ev = (rc.logs || []).find(l => l.topics && l.topics[0] === topic), id = ev ? parseInt(ev.topics[1], 16) : null;
   st.textContent = `in block ${parseInt(rc.blockNumber, 16)} · drawing`;
+  // Shown at once and held off until the read below sees the ward, so the wait reads as a wait.
+  const done = document.getElementById('done'); done.hidden = false;
+  done.innerHTML = id ? `<button class="btn off" disabled>open ward ${esc(no(id))}</button>` : '<button class="btn off" disabled>collection</button>';
   log.innerHTML += Model.ledgerRow('block', `${parseInt(rc.blockNumber, 16)} · 1 confirmation`, 'ok');
   for (let i = shown + 1; i <= names.length; i++) { reveal(i); if (!reduced) await sleep(380); }
   // the chain's own drawing replaces the local one
   try { const [svg] = await call(CFG.renderer, 'preview(uint64,address,uint8)', [W.encode(cfg), ACC, idx], ['string']); stage.innerHTML = svg; } catch (e) {}
   // The receipt names the ward; the read that draws it may come from a node that has not seen its block.
-  if (id) await Model.settle(load, () => S.tokens.some(t => t.id === id), SETTLE_TRIES, 1000, sleep);
-  else try { await load(); } catch (e) {}
+  if (id) await Model.settle(() => load(rc.blockNumber), () => S.tokens.some(t => t.id === id), SETTLE_TRIES, 1000, sleep);
+  else try { await load(rc.blockNumber); } catch (e) {}
   st.textContent = 'admitted'; st.style.color = 'var(--ink)';
   log.innerHTML += Model.ledgerRow(id ? `ward ${no(id)}` : 'ward', `${cap(cfg.wing) - admitted(cfg.wing)} left in the ${W.WING[cfg.wing]} wing`, 'admitted');
   D = null;
-  const done = document.getElementById('done'); done.hidden = false; done.innerHTML = id ? `<a class="btn" href="#/ward/${num(id)}">open ward ${esc(no(id))}</a>` : `<a class="btn" href="#/">collection</a>`;
+  done.innerHTML = id ? `<a class="btn" href="#/ward/${num(id)}">open ward ${esc(no(id))}</a>` : `<a class="btn" href="#/">collection</a>`;
 }
 
 /* ---- docs ----------------------------------------------------------------------------------- */
