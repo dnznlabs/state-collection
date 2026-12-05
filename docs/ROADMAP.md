@@ -11,7 +11,7 @@ so. A criterion that changes is amended here, in the same change as whatever mov
 | Milestone | Goal | Status |
 |:--|:--|:--|
 | [Sepolia](#sepolia) | The audited tree deployed and run end to end on Sepolia from this repository, and a person accepts the product from a browser wallet | **done** 2026-12-05, accepted in writing by the Product Owner |
-| [Mainnet](#mainnet) | The runbook Sepolia proved, executed on mainnet behind a written go/no-go. Ends live, correct and **still owned** | not started |
+| [Mainnet](#mainnet) | The runbook Sepolia proved, executed on mainnet behind a written go/no-go. Ends live, correct and **owned by the Ops vault**, nothing locked | not started |
 | [Locks and renounce](#locks-and-renounce) | Every one-way door closed in order and ownership renounced, after mainnet has been watched under real use | not started |
 
 **Going public is not a milestone** and is not tied to one; whenever it happens, it follows
@@ -77,10 +77,11 @@ never sits on a host an autonomous agent runs on, and no agent signs with it una
    step comes after criterion 4, so the site never points at an unverified document.
 7. **Nothing is locked and nothing renounced:** `rendererLocked()`, `payeeLocked()` and `App.locked()`
    all read `false`.
-8. **Ownership moves to the ops multisig, last, and is proved.** Before anything is sent, the vault
-   `0x00c0e88778E3e3d17AcaaBC7550deC7Ab61F3790` reads as a contract with the expected signer set.
-   Then `transferOwnership` on both contracts, and `owner()` reads that vault on both. One switchover
-   covers both chains, so Sepolia's contracts move with mainnet's. After it, every `setRenderer`,
+8. **Ownership moves to the ops multisig in the launch session, and is proved** (RUNBOOK step 7).
+   The deployer key owns the contracts only for steps 4 and 5. Once step 6 has passed, the vault
+   `0x00c0e88778E3e3d17AcaaBC7550deC7Ab61F3790` is read as a contract with the expected signer set,
+   then `transferOwnership` on both contracts, and `owner()` reads that vault on both. Sepolia's
+   contracts move in the same way. After it, every `setRenderer`,
    `setContractURI` and `setPayee` is a multisig proposal: custody is bought with response time, on
    purpose.
 

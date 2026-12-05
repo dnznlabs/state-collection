@@ -5,7 +5,7 @@ run finds, and the amended document is what runs against mainnet. There is no pe
 these steps on purpose: two copies drift, and the Sepolia run exists to improve the document mainnet
 then executes.
 
-It ends with the collection **live, correct and still owned**. Read § Not in this runbook before
+It ends with the collection **live, correct and owned by the Ops vault**. Read § Not in this runbook before
 looking for the step that closes a door.
 
 Authority for anything this document leaves ambiguous: [`docs/design.md`](docs/design.md) for the
@@ -729,11 +729,40 @@ address on every chain, and the bare form then serves the other chain's copy wit
 failed on every public-chain run because that host could not reach a Sepolia endpoint, and nothing
 this project ships depends on it. The target stays, for the local gateway `make gateway` runs.
 
-### Step 7 — stop
+### Step 7 — ownership to the Ops vault, in the same session
 
-The collection is live, the metadata is correct, the document is on chain and the contracts are
-verified. **Both contracts are still owned and nothing is locked.** That is the end state of a launch,
-and § Not in this runbook is where the rest went.
+The deployer key owns both contracts only for the steps that need an owner: steps 4 and 5. Once step 6
+has read everything back, ownership moves to the Ops vault before the session closes, and from then on
+every owner-only write is a vault proposal (§ Updating the page once the vault owns `App`). The vault
+is the same address on every chain, so this step is the same on Sepolia.
+
+```sh
+export VAULT=0x00c0e88778E3e3d17AcaaBC7550deC7Ab61F3790
+cast code "$VAULT" --rpc-url "$RPC" | wc -c          # must be 93: 45 bytes of proxy code, hex, plus 0x and newline
+cast call "$VAULT" "ownerCount()(uint256)" --rpc-url "$RPC"   # must be 4
+cast call "$VAULT" "threshold()(uint256)"  --rpc-url "$RPC"   # must be 2
+cast call "$VAULT" "getOwners()(address[])" --rpc-url "$RPC"  # must be the four owners the go/no-go recorded
+```
+
+**Any mismatch stops here.** An address with no code, or a vault with other owners, would take
+ownership with nobody able to act for it. `owners()` is not a function on this vault: it returns `0x`,
+which reads as a failure rather than a missing function. Use `getOwners()`.
+
+```sh
+cast send "$STATE" "transferOwnership(address)" "$VAULT" --rpc-url "$RPC" $SIGNER
+cast send "$APP"   "transferOwnership(address)" "$VAULT" --rpc-url "$RPC" $SIGNER
+cast call "$STATE" "owner()(address)" --rpc-url "$RPC"   # must equal $VAULT
+cast call "$APP"   "owner()(address)" --rpc-url "$RPC"   # must equal $VAULT
+```
+
+Record both hashes in § Record. If a read still shows `$DEPLOYER`, re-read before sending again: a
+load-balanced RPC can answer from a node behind the receipt.
+
+### Step 8 — stop
+
+The collection is live, the metadata is correct, the document is on chain, the contracts are verified
+and the Ops vault owns both. **Nothing is locked.** That is the end state of a launch, and § Not in
+this runbook is where the rest went.
 
 Fill in anything still blank in § Record before closing the session.
 
@@ -941,6 +970,9 @@ operator reads here.
 | 9 | 6 | `etherscan-check`'s last line, and its exit code | |
 | 10 | payee proof | `withdraw()` by a third party | tx: · swept: · payee delta: |
 | | 6 | `rendererLocked` / `payeeLocked` / `App.locked` / both `owner()` | all false · both $DEPLOYER |
+| | 7 | the vault: code bytes · `ownerCount` · `threshold` · `getOwners` | |
+| 11 | 7 | `transferOwnership` on `State` | tx: · `owner()` after: |
+| 12 | 7 | `transferOwnership` on `App` | tx: · `owner()` after: |
 
 A row with a blank transaction hash is a step that did not run.
 
