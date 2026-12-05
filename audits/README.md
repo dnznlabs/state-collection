@@ -91,6 +91,7 @@ existing directory aside, or pass `AUDIT_DATE`.
 | `codex` | 0.158.0 or later, authenticated | `codex --version`, `codex login status` |
 | audit skill | the commit in `SKILL_PIN` | `git -C ~/.cache/forge-audit/pashov-skills@<commit> rev-parse HEAD` |
 | `bwrap` | bubblewrap, Linux, for a blind run; `SANDBOX=0` runs without it (§ The sandbox) | `scripts/audit-sandbox.sh --probe` |
+| `forge` | on the PATH the run starts with — **run it as `devbox run -- make audit`** | the same probe |
 
 Where both CLIs are subscription-authenticated, an audit costs rate limits and wall
 clock, not money. Neither credential is pinned by the repo — `~/.codex` and `~/.claude` are the
@@ -373,8 +374,8 @@ CLI refreshed them during the run. The network is shared, because the legs are A
 own sandbox still runs inside it.
 
 **The probe runs before every blind run, `make audit-tree` included, and starts no model.** It enters
-the namespace and asserts from inside that the tree, both CLIs, both logins and DNS for both APIs are
-there, that `BETTERLEAKS_CONFIG` is not set, and that the project, its parent, the tree's parent,
+the namespace and asserts from inside that the tree, both CLIs, both logins, `forge` and DNS for both
+APIs are there, that `BETTERLEAKS_CONFIG` is not set, and that the project, its parent, the tree's parent,
 `~/.codex/AGENTS.md`, `~/.claude/settings.json` and `~/.claude/projects` are not visible. Any of that
 untrue stops the run. It was proven to fail by binding the project in: two `FAIL` lines, exit 1.
 
