@@ -57,8 +57,8 @@ changed, so this is a fresh deployment, not a continuation.
 
 ## Mainnet
 
-The mainnet key never touches an automated machine: the run is prepared and checked there, and a
-person signs.
+The mainnet key is held and used only by the person running the launch, on their own machine. It
+never sits on a host an autonomous agent runs on, and no agent signs with it unattended.
 
 1. **A written go/no-go before the first transaction.** It names the payee, records `cast base-fee`
    against RUNBOOK § 1's table, and records two re-reads taken that day: `make chunk-check` on mainnet
