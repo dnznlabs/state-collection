@@ -275,6 +275,30 @@ test('send asks the wallet to sign exactly the transaction it is given', async (
   assert.deepEqual(seen, [[tx]]);
 });
 
+test('send asks for the account when the wallet has dropped it, and refuses one it has swapped', async () => {
+  /* Dropped: the page still holds 0xA, the wallet connects nothing until asked, then hands 0xA back. */
+  const seen = [];
+  const accs = [['0xA'], []];
+  const p = provider({ eth_accounts: () => accs.shift() || [], eth_requestAccounts: ['0xa'], eth_chainId: '0x1', eth_sendTransaction: params => (seen.push(params), '0xhash') });
+  const { Wallet } = await fresh({ announce: [ann('io.p', 'P', p)] });
+  await Wallet.discover();
+  const tx = { from: '0xA', to: '0xB', data: '0x' };
+  assert.equal(await Wallet.send(tx), '0xhash');
+  assert.deepEqual(seen, [[tx]]);
+  assert.equal(p.asks.filter(m => m === 'eth_requestAccounts').length, 1);
+
+  /* Swapped: the wallet answers 0xC both times. Nothing is sent, and the page now holds 0xC. */
+  const sent = [];
+  let cur = ['0xA'];
+  const q = provider({ eth_accounts: () => cur, eth_requestAccounts: ['0xC'], eth_chainId: '0x1', eth_sendTransaction: params => (sent.push(params), '0xhash') });
+  const w2 = (await fresh({ announce: [ann('io.q', 'Q', q)] })).Wallet;
+  await w2.discover();
+  cur = ['0xC'];
+  await assert.rejects(w2.send({ from: '0xA', to: '0xB', data: '0x' }), /another account/);
+  assert.deepEqual(sent, []);
+  assert.equal(w2.acc(), '0xC');
+});
+
 test('switchChain asks once for the chain it is given, and names a decline apart from a failure', async () => {
   const err = code => Object.assign(new Error('no'), { code });
   for (const [answer, want] of [[null, 'switched'], [{ fail: err(4001) }, 'declined'], [{ fail: err(4902) }, 'unknown'], [{ fail: err(-32603) }, 'refused'], [{ fail: new Error('x') }, 'refused']]) {
