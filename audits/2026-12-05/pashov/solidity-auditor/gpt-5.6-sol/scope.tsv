@@ -1,0 +1,5 @@
+name	state-collection-9238a8458917
+mode	filename
+files	scripts/forge/Chunks.s.sol scripts/forge/Deploy.s.sol scripts/forge/DeployApp.s.sol src/App.sol src/State.sol src/WardRenderer.sol src/interfaces/IWardRenderer.sol src/lib/Design.sol src/lib/Hand.sol src/lib/Num.sol src/lib/Palette.sol
+passes_planned	1
+pass_1_agents	3/12
