@@ -10,7 +10,7 @@ so. A criterion that changes is amended here, in the same change as whatever mov
 
 | Milestone | Goal | Status |
 |:--|:--|:--|
-| [Sepolia](#sepolia) | The audited tree deployed and run end to end on Sepolia from this repository, and a person accepts the product from a browser wallet | criteria 1–9 met; sign-off pending |
+| [Sepolia](#sepolia) | The audited tree deployed and run end to end on Sepolia from this repository, and a person accepts the product from a browser wallet | **done** 2026-12-05, accepted in writing by the Product Owner |
 | [Mainnet](#mainnet) | The runbook Sepolia proved, executed on mainnet behind a written go/no-go. Ends live, correct and **still owned** | not started |
 | [Locks and renounce](#locks-and-renounce) | Every one-way door closed in order and ownership renounced, after mainnet has been watched under real use | not started |
 
