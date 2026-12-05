@@ -225,6 +225,20 @@ const Model = (() => {
   /** The chain's seconds now, by `clock`. */
   function secs(c, nowMs) { return c.t + Math.floor((nowMs - c.at) / 1000); }
 
-  return { esc, shaped, safeLink, plainName, ext, ledgerRow, errText, revertData, nodeSentence, rpcProvider, windows, rangeCap, isPruned, isWrappedRefusal, isThrottle, logs, pickWallet, chainHref, storeKey, clock, secs };
+  /* ---- reads after a receipt ------------------------------------------------------------------ */
+  /** Re-runs `read` until `ok()` holds, at most `tries` times, `ms` apart; true when it held. A
+      load-balanced endpoint can return a receipt from one node and answer the next read from another
+      a block behind, so state a receipt proves is not yet state every read sees. A read that throws
+      counts as not yet. */
+  async function settle(read, ok, tries, ms, sleep) {
+    for (let i = 0; i < tries; i++) {
+      if (i) await sleep(ms);
+      try { await read(); } catch (e) { continue; }
+      if (ok()) return true;
+    }
+    return false;
+  }
+
+  return { esc, shaped, safeLink, plainName, ext, ledgerRow, errText, revertData, nodeSentence, rpcProvider, windows, rangeCap, isPruned, isWrappedRefusal, isThrottle, logs, pickWallet, chainHref, storeKey, clock, secs, settle };
 })();
 export default Model;

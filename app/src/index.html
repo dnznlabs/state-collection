@@ -271,6 +271,7 @@ const walletReads = () => !!Wallet.provider() && Wallet.chain() !== null && !wro
 const pageRead = () => walletReads() ? Wallet.provider() : (PAGEP ||= readProvider());
 const call = async (to, sig, args, types) => Eth.dec(types, await pageRead().request({ method: 'eth_call', params: [{ to, data: Eth.enc(sig, args) }, 'latest'] }));
 const sleep = ms => new Promise(r => setTimeout(r, ms));
+const SETTLE_TRIES = 10;
 /* The wallet, found. A dev build given `?rpc=` takes its endpoint as the wallet instead: anvil's
    accounts are unlocked, so the write path can be driven with no extension in the browser. */
 function findWallet() {
@@ -472,7 +473,14 @@ function myWards() {
 async function card(id) {
   const ACC = Wallet.acc();
   const t = S.tokens.find(x => x.id === id);
-  if (!t) { V.innerHTML = '<div class="notice">no such ward</div>'; return; }
+  if (!t) {
+    // Linked to straight after a mint, the ward can be a block ahead of the last read: look once more.
+    V.innerHTML = '<div class="notice">looking for ward ' + esc(no(id)) + '…</div>';
+    await Model.settle(load, () => S.tokens.some(x => x.id === id), 3, 1000, sleep);
+    if (location.hash !== '#/ward/' + id) return;
+    if (!S.tokens.some(x => x.id === id)) { V.innerHTML = '<div class="notice">no such ward</div>'; return; }
+    return card(id);
+  }
   if (t.burned) return tombstone(id);
   const c = t.cfg, hd = t.hand;
   const rows = [['wing', W.WING[c.wing]], ['leak', W.cells(c.grid) ? W.cells(c.grid) + ' cells, drawn' : 'none'], ['leak tone', W.TONE[c.tone]], ['placement', place(c)], ['ground', W.GROUND[c.ground]], ['horizon', W.HORIZON[c.horizon]], ['light', W.LIGHT[c.light]]]
@@ -616,8 +624,7 @@ async function burnNow(id, box, arm) {
     rc = await waitReceipt(hash, POLL_MS);
   }
   if (rc.status !== '0x1') return notSent(`reverted in block ${parseInt(rc.blockNumber, 16)}`, 'reverted');
-  try { await load(); }
-  catch (e) {
+  if (!await Model.settle(load, () => !!(S.tokens.find(x => x.id === id) || {}).burned, SETTLE_TRIES, 1000, sleep)) {
     const t = S.tokens.find(x => x.id === id);
     if (t && !t.burned) { Object.keys(t).forEach(k => { if (k !== 'id') delete t[k]; }); t.burned = true; if (!S.census.burned.includes(id)) S.census.burned.push(id); }
   }
@@ -835,7 +842,9 @@ async function minting() {
   for (let i = shown + 1; i <= names.length; i++) { reveal(i); if (!reduced) await sleep(380); }
   // the chain's own drawing replaces the local one
   try { const [svg] = await call(CFG.renderer, 'preview(uint64,address,uint8)', [W.encode(cfg), ACC, idx], ['string']); stage.innerHTML = svg; } catch (e) {}
-  try { await load(); } catch (e) {}
+  // The receipt names the ward; the read that draws it may come from a node that has not seen its block.
+  if (id) await Model.settle(load, () => S.tokens.some(t => t.id === id), SETTLE_TRIES, 1000, sleep);
+  else try { await load(); } catch (e) {}
   st.textContent = 'admitted'; st.style.color = 'var(--ink)';
   log.innerHTML += Model.ledgerRow(id ? `ward ${no(id)}` : 'ward', `${cap(cfg.wing) - admitted(cfg.wing)} left in the ${W.WING[cfg.wing]} wing`, 'admitted');
   D = null;

@@ -10,7 +10,7 @@ import Model from '../app/src/model.js';
 const SRC = readFileSync(join(dirname(fileURLToPath(import.meta.url)), '..', 'app/src/model.js'), 'utf8');
 const COVERED = ['chainHref', 'clock', 'errText', 'esc', 'ext', 'isPruned', 'isThrottle', 'isWrappedRefusal',
   'ledgerRow', 'logs', 'nodeSentence', 'pickWallet', 'plainName', 'rangeCap', 'revertData', 'rpcProvider',
-  'safeLink', 'secs', 'shaped', 'storeKey', 'windows'];
+  'safeLink', 'secs', 'settle', 'shaped', 'storeKey', 'windows'];
 
 test('every function in model.js is exported, and every export is covered here', () => {
   const exported = Object.keys(Model).filter(k => typeof Model[k] === 'function').sort();
@@ -259,4 +259,21 @@ test('the chain clock follows the block, not the device', () => {
   /* A dev chain moved a week ahead: the device has not moved and the clock has. */
   const later = Model.clock({ timestamp: '0x' + (1_800_000_000 + 604800).toString(16) }, 6_000);
   assert.equal(Model.secs(later, 6_000) - Model.secs(c, 6_000), 604800 - 1);
+});
+
+test('settle re-reads until the state a receipt proved is visible, and gives up after its tries', async () => {
+  /* A node a block behind answers the first two reads, and the third throws before the fourth sees it. */
+  const seen = [false, false, 'throw', true];
+  let n = 0, now = false;
+  const read = async () => { const v = seen[n++]; if (v === 'throw') throw new Error('header not found'); now = v; };
+  const naps = [];
+  const sleep = async ms => { naps.push(ms); };
+  assert.equal(await Model.settle(read, () => now, 10, 1000, sleep), true);
+  assert.equal(n, 4);
+  assert.deepEqual(naps, [1000, 1000, 1000]);
+
+  n = 0; now = false; naps.length = 0;
+  assert.equal(await Model.settle(async () => { n++; }, () => false, 3, 50, sleep), false);
+  assert.equal(n, 3);
+  assert.deepEqual(naps, [50, 50]);
 });
