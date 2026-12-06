@@ -75,4 +75,24 @@ the reporting flag, the Security tab and the `main` ruleset.
 
 ## Decision
 
-From the Product Owner:
+Go, 2026-12-06, from the Product Owner: "you have my word".
+
+## Done, 2026-12-06
+
+Re-run immediately before the flip, against a fresh mirror of GitHub: 45 refs, 55 commits, one root
+`9238a84`. The private term profile found 0 in every commit, in `main`'s tree (168 files) and in all
+126 kB of issue and pull-request text, after its control fired 4 times. No private repository name
+appeared in qualified form, and no footer remained. The personal address is on `baa0535` and on
+`refs/pull/29/merge`, GitHub's test merge for #29, which is the same kind of ref as #27's.
+
+Then, in that order and read back:
+
+- `pull_request_creation_policy`: `collaborators_only`, set before the flip.
+- Visibility `public`. An unauthenticated request for the repository answers 200.
+- Private vulnerability reporting: `enabled` is `true`.
+- Interaction limit: `collaborators_only`, inherited from the organisation (`"origin": "organization"`),
+  **expiring 2027-05-27**.
+- Ruleset `main`: `active`.
+
+The Security tab's **Report a vulnerability**, seen from an account that is not a member, is left
+for the Product Owner to check.
