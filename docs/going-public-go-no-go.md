@@ -52,8 +52,9 @@ address. Two are authored by the Product Owner's personal address, both web merg
 **Accepted, 2026-12-05.** Rewriting history to remove the address would change every hash after it,
 including the commit the Sepolia page on chain names. Nothing on chain can follow the rewrite, so
 it would break the record to remove an address that already appears in public repositories' history.
-The cause is the GitHub account's commit email for web operations. Setting that to the noreply address
-before the flip stops new merges from adding to it.
+The cause is the GitHub account's commit email for web operations. **The order is: set the account's
+commit email to noreply, then merge #27, then re-run the scans, then flip.** Setting it after merging
+would leave #27's own merge commit carrying the old address.
 
 ## Issue and pull-request text
 
@@ -68,8 +69,9 @@ before the flip stops new merges from adding to it.
 
 ## Then
 
-`docs/ROADMAP.md` § Going public steps 3 to 5: flip the visibility, switch on private vulnerability
-reporting, and read back the reporting flag, the Security tab and the `main` ruleset.
+`docs/ROADMAP.md` § Going public steps 3 to 6: limit pull requests to collaborators and read it back,
+flip the visibility, switch on private vulnerability reporting, then read back the interaction limit,
+the reporting flag, the Security tab and the `main` ruleset.
 
 ## Decision
 
