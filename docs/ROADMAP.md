@@ -108,11 +108,30 @@ the other chain is the same bytes.
 1. **A written go/no-go**, separate from mainnet's, recording what was observed under real use and
    that nothing is left to change.
 2. **The payee is final, and proved again** with RUNBOOK § The payee proof before `lockPayee()`.
+   That proof judges a third party's `withdraw()` by the payee's balance delta, so it shows the ether
+   **arrives**; it does not show the payee can move it **on**, and `withdraw()` has no second route, so a
+   payee that cannot pay out is permanent once locked (commissioned review 1287 M-1). For the payee
+   deployed at launch both halves are already proved on mainnet: arrival, and onward movement by
+   `distribute(address(0))`, tx `0xf828270f…22a74` at block 26,567,208, which emptied it and split the
+   swept 0.005 ETH 20/40/40 (`deployments/1.md` § Beyond the table). **Nothing is outstanding for
+   today's payee. If `setPayee` changes it before `lockPayee()`, both halves are re-proved against the
+   new payee.**
 3. **Parity passes on the exact deployed path tables** before `lockRenderer()`: the art is fixed at
    that transaction, and a green `main` is not the same claim as the deployed renderer being the
    reviewed one.
+   Two reads at that same transaction, because `lockRenderer()` checks neither: **`State.tokenURI`
+   for a live id, read through `State`** immediately before the lock, and the renderer's
+   **`extcodehash` published with the lock transaction** (1287 M-2 and L-1).
 4. **The locks in order**, each verified by a read before the next: `setContractURI` if the metadata
    is changing at all, then `lockRenderer()`, then `lockPayee()`. Both lock reads end `true`.
+   **Two product decisions come first, both the Product Owner's and both one-way:**
+   [#30](https://github.com/dnznlabs/state-collection/issues/30), the traits that disagree with the
+   image, because `lockRenderer()` freezes every trait; and
+   [#1](https://github.com/dnznlabs/state-collection/issues/1), whether any marketplace renders
+   `contractURI`, because `setContractURI` reverts `Locked()` once `rendererLocked` is true — the
+   collection's name, description and image freeze with the renderer. Whether the metadata is
+   changing at all is therefore unanswerable while #1 is open, and after the lock it cannot be
+   revisited.
 5. **`renounceOwnership()` on `State`, then the dapp rebuilt with `RENOUNCED=<that tx hash>` and
    re-uploaded** through a vault proposal (`RUNBOOK.md` § Updating the page once the vault owns `App`).
 6. **Every hash recorded**, and the README updated to say `State` is immutable and unowned, and that
