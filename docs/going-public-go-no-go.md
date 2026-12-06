@@ -3,6 +3,11 @@
 `docs/ROADMAP.md` § Going public, step 2. Readings taken 2026-12-05 against what GitHub holds for
 `dnznlabs/state-collection` at `main` `67a92fa`.
 
+**These readings are re-taken immediately before the flip, and the flip is the next action in that
+session.** Refs appear whenever a branch is pushed or a pull request opens, so what goes public is the
+state at the flip, not at this reading: between writing this and its review, GitHub went from 40
+refs and 49 commits to 43 and 51.
+
 **What goes public is more than `main`'s tree.** Every branch, tag and pull-request head on GitHub,
 and every issue, PR body, comment and review, becomes readable. So each check below covers all of
 them, not just the tree the roadmap names.
@@ -22,13 +27,33 @@ them, not just the tree the roadmap names.
      `disallowed-identity-terms` 4 times. The copy was deleted after.
    - Every commit on those refs, in git mode: **0 findings**.
    - `main`'s tree exported with `git archive` (167 tracked files, ~1.8 MB): **0 findings**.
-2. **The names of every private repository in the org** (49 names, from `gh repo list`):
+2. **The names of every private repository in the org** (19 names, from
+   `gh repo list dnznlabs --visibility private`, scoped to the org):
    - **Control first:** the same search over the local-only build-out history finds two of the
      names. So the search can find them; GitHub's refs just don't hold them.
    - Over every commit on those refs, diff and message: the only org-qualified names are this
      repository's own and `dnznlabs/gw44`, which is public.
-   - The bare-name hits are ordinary words (`runner`, `drop`, `attest` as a tool name). `../shared` is
-     the unqualified sibling path ORG.md allows in tracked files.
+   - The bare-name hits are ordinary words (`runner`, `drop`, `attest` as a tool name). `../shared`
+     and the files that reach for it (`CLAUDE.md`, `Makefile`, `.envrc`, `AGENTS.md`,
+     `scripts/post-commit.sh`) already appear in the same form in `rake` and `gw44`, which are
+     public, so publishing them here discloses nothing new.
+
+## Commit identity
+
+The content scans read diffs and messages, not the author and committer fields, so those are
+checked separately. Of the 51 commits on GitHub's refs, 49 are authored by the project's role
+address. Two are authored by the Product Owner's personal address, both web merges:
+
+- `baa0535`, the merge of #13, on `main`. It is the commit the Sepolia page's footer names, and
+  `deployments/11155111.md` cites it.
+- `refs/pull/27/merge`, GitHub's own test merge for #27. GitHub regenerates it, and it is not on
+  `main`.
+
+**Accepted, 2026-12-05.** Rewriting history to remove the address would change every hash after it,
+including the commit the Sepolia page on chain names. Nothing on chain can follow the rewrite, so
+it would break the record to remove an address that already appears in public repositories' history.
+The cause is the GitHub account's commit email for web operations. Setting that to the noreply address
+before the flip stops new merges from adding to it.
 
 ## Issue and pull-request text
 
