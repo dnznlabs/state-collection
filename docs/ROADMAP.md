@@ -105,6 +105,12 @@ send is a multisig proposal, named by chain id as § Mainnet criterion 8 says. I
 `lockRenderer()`, `lockPayee()` and `renounceOwnership()` take no arguments, so the same proposal on
 the other chain is the same bytes.
 
+**The wait is deliberate, from 2026-12-05.** Launch day; the Product Owner is letting mainnet bake
+before anything here is locked. What opens the gate is
+[#1](https://github.com/dnznlabs/state-collection/issues/1) closing — whether any marketplace renders
+`contractURI` — and not a date, because criterion 4 cannot answer whether the metadata is changing
+while #1 is open.
+
 1. **A written go/no-go**, separate from mainnet's, recording what was observed under real use and
    that nothing is left to change.
 2. **The payee is final, and proved again** with RUNBOOK § The payee proof before `lockPayee()`.
