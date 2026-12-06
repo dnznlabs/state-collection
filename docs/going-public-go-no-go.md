@@ -75,4 +75,4 @@ the reporting flag, the Security tab and the `main` ruleset.
 
 ## Decision
 
-From the Product Owner:
+Go, 2026-12-06, from the Product Owner: "you have my word".
