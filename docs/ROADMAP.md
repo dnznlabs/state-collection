@@ -149,12 +149,21 @@ this order:
    holds no repository names, so the scan alone does not cover them. Run each against a tree known
    to contain a hit first, so a clean result means something.
 2. **The go/no-go, written**, citing both results and the commit they were taken at.
-3. **Flip the visibility:**
+3. **Shut the door before the flip.** Nothing here handles outside contributions yet, so the repository
+   goes public with pull requests limited to collaborators. Set it, then read back that
+   `gh api repos/dnznlabs/state-collection --jq .pull_request_creation_policy` prints
+   `collaborators_only`, the same as the public `rake`. The flip does not happen while it prints `all`.
+4. **Flip the visibility:**
    `gh repo edit dnznlabs/state-collection --visibility public --accept-visibility-change-consequences`.
-4. **Switch on private vulnerability reporting, the channel `SECURITY.md` names.** GitHub offers it
+5. **Switch on private vulnerability reporting, the channel `SECURITY.md` names.** GitHub offers it
    only on a public repository, so this is the first thing after the flip:
    `gh api -X PUT repos/dnznlabs/state-collection/private-vulnerability-reporting`.
-5. **Read everything back:**
+6. **Read everything back:**
+   - `gh api repos/dnznlabs/state-collection/interaction-limits` prints `collaborators_only`. On `rake`
+     it comes from the organisation (`"origin": "organization"`, expiring 2027-05-27), so this
+     repository should inherit it at the flip. If it answers 404 or a looser limit, set a repository
+     limit of `collaborators_only` for the longest duration at once. Either way, record the expiry:
+     nothing announces when the limit lapses.
    - `gh api repos/dnznlabs/state-collection/private-vulnerability-reporting -q .enabled` prints
      `true`.
    - The Security tab shows **Report a vulnerability** to a signed-in account that is not a member.
